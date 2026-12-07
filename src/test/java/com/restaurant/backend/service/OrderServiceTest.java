@@ -5,17 +5,22 @@ import com.restaurant.backend.dto.OrderItemAddOnRequest;
 import com.restaurant.backend.dto.OrderRequest;
 import com.restaurant.backend.dto.OrderResponse;
 import com.restaurant.backend.dto.TableResponse;
+import com.restaurant.backend.dto.DeliveryRequest;
 import com.restaurant.backend.entity.Category;
 import com.restaurant.backend.entity.MenuItem;
 import com.restaurant.backend.entity.Order;
+import com.restaurant.backend.entity.OrderFulfilment;
 import com.restaurant.backend.entity.OrderItem;
 import com.restaurant.backend.entity.AddOn;
 import com.restaurant.backend.entity.OrderStatus;
+import com.restaurant.backend.entity.Payment;
+import com.restaurant.backend.entity.PaymentMethod;
 import com.restaurant.backend.entity.Restaurant;
 import com.restaurant.backend.entity.RestaurantTable;
 import com.restaurant.backend.repository.MenuItemRepository;
 import com.restaurant.backend.repository.AddOnRepository;
 import com.restaurant.backend.repository.OrderRepository;
+import com.restaurant.backend.repository.PaymentRepository;
 import com.restaurant.backend.repository.RestaurantRepository;
 import com.restaurant.backend.repository.RestaurantTableRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,15 +28,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.restaurant.backend.service.payment.MockRazorpayPaymentProvider;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,6 +59,12 @@ class OrderServiceTest {
     private MenuItemRepository menuItemRepository;
     @Mock
     private AddOnRepository addOnRepository;
+    @Mock
+    private PaymentService paymentService;
+    @Mock
+    private DeliveryPricingService deliveryPricingService;
+    @Mock
+    private DeliveryService deliveryService;
 
     private OrderService orderService;
     private TableService tableService;
@@ -57,7 +73,9 @@ class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        orderService = new OrderService(orderRepository, tableRepository, menuItemRepository, addOnRepository);
+        orderService = new OrderService(
+                orderRepository, tableRepository, restaurantRepository, menuItemRepository,
+                addOnRepository, paymentService, deliveryPricingService, deliveryService);
         tableService = new TableService(tableRepository, restaurantRepository);
 
         Restaurant restaurant = new Restaurant();
@@ -102,10 +120,59 @@ class OrderServiceTest {
         assertEquals(12L, response.getTableId());
         assertEquals("12", response.getTableNumber());
         assertEquals("PENDING", response.getStatus());
+        assertEquals("COUNTER", response.getPaymentMethod());
+        assertEquals("PENDING", response.getPaymentStatus());
         assertEquals(new BigDecimal("25.00"), response.getTotalAmount());
         assertEquals(2, response.getItems().get(0).getQuantity());
         assertEquals(new BigDecimal("12.50"), response.getItems().get(0).getUnitPrice());
         verify(orderRepository).save(any(Order.class));
+    }
+
+    @Test
+    void failedUpiPaymentCanBeRetriedOnTheSameOrderAndOnlySuccessAdvancesPayment() {
+        PaymentRepository paymentRepository = mock(PaymentRepository.class);
+        AtomicLong paymentIds = new AtomicLong(200);
+        when(paymentRepository.save(any(Payment.class))).thenAnswer(invocation -> {
+            Payment payment = invocation.getArgument(0);
+            if (payment.getId() == null) {
+                payment.setId(paymentIds.incrementAndGet());
+            }
+            return payment;
+        });
+        PaymentService realPaymentService = new PaymentService(
+                paymentRepository, new MockRazorpayPaymentProvider("SUCCESS"));
+        orderService = new OrderService(
+                orderRepository, tableRepository, restaurantRepository, menuItemRepository,
+                addOnRepository, realPaymentService, deliveryPricingService, deliveryService);
+        AtomicReference<Order> storedOrder = new AtomicReference<>();
+
+        when(tableRepository.findByQrToken("table-qr-token")).thenReturn(Optional.of(table));
+        when(orderRepository.findByIdempotencyKey("checkout-upi")).thenReturn(Optional.empty());
+        when(menuItemRepository.findById(21L)).thenReturn(Optional.of(menuItem));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order order = invocation.getArgument(0);
+            order.setId(99L);
+            storedOrder.set(order);
+            return order;
+        });
+        when(orderRepository.findByIdWithItems(99L)).thenAnswer(invocation -> Optional.of(storedOrder.get()));
+
+        OrderRequest request = request("table-qr-token", "checkout-upi", 2);
+        request.setPaymentMethod(PaymentMethod.UPI);
+        OrderResponse createdResponse = orderService.createOrder(request);
+        OrderResponse failedResponse = orderService.initiatePayment(99L, "FAILED");
+        OrderResponse retryResponse = orderService.retryPayment(99L, "SUCCESS");
+
+        assertEquals("PENDING", createdResponse.getPaymentStatus());
+        assertNull(createdResponse.getPayment());
+        assertEquals(99L, failedResponse.getId());
+        assertEquals("FAILED", failedResponse.getPaymentStatus());
+        assertEquals("MOCK_RAZORPAY", failedResponse.getPayment().getProvider());
+        assertEquals("DEMO_RZP_ORDER_99", failedResponse.getPayment().getProviderOrderId());
+        assertEquals("SUCCESS", retryResponse.getPaymentStatus());
+        assertEquals("SUCCESS", retryResponse.getPayment().getStatus());
+        assertEquals(2, storedOrder.get().getPayments().size());
+        verify(paymentRepository, times(4)).save(any(Payment.class));
     }
 
     @Test
@@ -250,6 +317,84 @@ class OrderServiceTest {
         assertThrows(IllegalStateException.class,
                 () -> orderService.updateOrderStatus(99L, "PREPARING"));
         verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    @Test
+    void createsDeliveryOrderWithPricedFeeAndScheduledDelivery() {
+        when(restaurantRepository.findById(7L)).thenReturn(Optional.of(table.getRestaurant()));
+        when(orderRepository.findByIdempotencyKey("checkout-delivery")).thenReturn(Optional.empty());
+        when(menuItemRepository.findById(21L)).thenReturn(Optional.of(menuItem));
+        when(deliveryPricingService.quote(any(), any(), any())).thenReturn(quote("35.00"));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order order = invocation.getArgument(0);
+            order.setId(102L);
+            return order;
+        });
+
+        OrderRequest request = request(null, "checkout-delivery", 2);
+        request.setTableId(null);
+        request.setFulfilment(OrderFulfilment.DELIVERY);
+        request.setDeliveryAddress("42 Main Street");
+        request.setDeliveryLatitude(12.9800);
+        request.setDeliveryLongitude(77.6000);
+
+        OrderResponse response = orderService.createOrder(request);
+
+        assertEquals("DELIVERY", response.getFulfilment());
+        assertEquals("42 Main Street", response.getDeliveryAddress());
+        assertEquals(new BigDecimal("35.00"), response.getDeliveryFee());
+        assertEquals(new BigDecimal("60.00"), response.getTotalAmount());
+        assertNull(response.getTableId());
+        assertNull(response.getTableNumber());
+        verify(deliveryService).createDelivery(any(DeliveryRequest.class));
+    }
+
+    @Test
+    void createsPickupOrderWithoutTableOrDeliveryFee() {
+        when(restaurantRepository.findById(7L)).thenReturn(Optional.of(table.getRestaurant()));
+        when(orderRepository.findByIdempotencyKey("checkout-pickup")).thenReturn(Optional.empty());
+        when(menuItemRepository.findById(21L)).thenReturn(Optional.of(menuItem));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order order = invocation.getArgument(0);
+            order.setId(103L);
+            return order;
+        });
+
+        OrderRequest request = request(null, "checkout-pickup", 1);
+        request.setTableId(null);
+        request.setFulfilment(OrderFulfilment.PICKUP);
+
+        OrderResponse response = orderService.createOrder(request);
+
+        assertEquals("PICKUP", response.getFulfilment());
+        assertNull(response.getTableId());
+        assertNull(response.getDeliveryFee());
+        assertEquals(new BigDecimal("12.50"), response.getTotalAmount());
+        verify(deliveryService, never()).createDelivery(any());
+    }
+
+    @Test
+    void rejectsDeliveryWithoutAddressOrCoordinates() {
+        when(restaurantRepository.findById(7L)).thenReturn(Optional.of(table.getRestaurant()));
+        OrderRequest request = request(null, "checkout-delivery-invalid", 1);
+        request.setFulfilment(OrderFulfilment.DELIVERY);
+        request.setDeliveryLatitude(12.9800);
+        request.setDeliveryLongitude(77.6000);
+
+        assertThrows(IllegalArgumentException.class, () -> orderService.createOrder(request));
+
+        request.setDeliveryAddress("42 Main Street");
+        request.setDeliveryLatitude(null);
+        assertThrows(IllegalArgumentException.class, () -> orderService.createOrder(request));
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    private DeliveryPricingService.PricingQuote quote(String finalFee) {
+        return new DeliveryPricingService.PricingQuote(
+                7L, 5_000, 5.0, 600, 10.0,
+                new BigDecimal("20.00"), new BigDecimal("2"), 3.0,
+                new BigDecimal("24.00"), BigDecimal.ZERO, new BigDecimal(finalFee),
+                "INR", "TEST_PROVIDER");
     }
 
     private OrderRequest request(String qrToken, String idempotencyKey, int quantity) {

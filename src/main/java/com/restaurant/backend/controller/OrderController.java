@@ -3,6 +3,7 @@ package com.restaurant.backend.controller;
 import com.restaurant.backend.dto.OrderRequest;
 import com.restaurant.backend.dto.OrderResponse;
 import com.restaurant.backend.dto.OrderStatusRequest;
+import com.restaurant.backend.dto.PaymentRequest;
 import com.restaurant.backend.service.OrderService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -80,4 +81,18 @@ public class OrderController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
         }
     }
+
+    @PostMapping("/{id}/payment/retry")
+    public ResponseEntity<?> retryPayment(
+            @PathVariable Long id, @RequestBody(required = false) PaymentRequest request) {
+        try {
+            return ResponseEntity.ok(orderService.retryPayment(
+                    id, request == null ? null : request.getDemoPaymentOutcome()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        }
+    }
+
 }

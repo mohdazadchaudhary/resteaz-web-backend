@@ -19,7 +19,7 @@ public class Order {
     private Restaurant restaurant;
 
     @ManyToOne
-    @JoinColumn(name = "table_id", nullable = false)
+    @JoinColumn(name = "table_id")
     private RestaurantTable table;
 
     @Enumerated(EnumType.STRING)
@@ -27,8 +27,26 @@ public class Order {
     private OrderStatus status = OrderStatus.PENDING;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "varchar(32) default 'UNPAID'")
-    private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
+    @Column(nullable = false, length = 32)
+    private PaymentStatus paymentStatus = PaymentStatus.PENDING;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private PaymentMethod paymentMethod = PaymentMethod.COUNTER;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private OrderFulfilment fulfilment = OrderFulfilment.DINE_IN;
+
+    @Column(length = 500)
+    private String deliveryAddress;
+
+    private Double deliveryLatitude;
+
+    private Double deliveryLongitude;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal deliveryFee;
 
     @Column(length = 120)
     private String customerName;
@@ -50,6 +68,10 @@ public class Order {
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
+
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("createdAt DESC, id DESC")
+    private List<Payment> payments = new ArrayList<>();
 
     public Order() {
     }
@@ -92,6 +114,54 @@ public class Order {
 
     public void setPaymentStatus(PaymentStatus paymentStatus) {
         this.paymentStatus = paymentStatus;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
+
+    public OrderFulfilment getFulfilment() {
+        return fulfilment;
+    }
+
+    public void setFulfilment(OrderFulfilment fulfilment) {
+        this.fulfilment = fulfilment;
+    }
+
+    public String getDeliveryAddress() {
+        return deliveryAddress;
+    }
+
+    public void setDeliveryAddress(String deliveryAddress) {
+        this.deliveryAddress = deliveryAddress;
+    }
+
+    public Double getDeliveryLatitude() {
+        return deliveryLatitude;
+    }
+
+    public void setDeliveryLatitude(Double deliveryLatitude) {
+        this.deliveryLatitude = deliveryLatitude;
+    }
+
+    public Double getDeliveryLongitude() {
+        return deliveryLongitude;
+    }
+
+    public void setDeliveryLongitude(Double deliveryLongitude) {
+        this.deliveryLongitude = deliveryLongitude;
+    }
+
+    public BigDecimal getDeliveryFee() {
+        return deliveryFee;
+    }
+
+    public void setDeliveryFee(BigDecimal deliveryFee) {
+        this.deliveryFee = deliveryFee;
     }
 
     public String getCustomerName() {
@@ -148,6 +218,15 @@ public class Order {
 
     public void setItems(List<OrderItem> items) {
         this.items = items;
+    }
+
+    public List<Payment> getPayments() {
+        return payments;
+    }
+
+    public void addPayment(Payment payment) {
+        payments.add(payment);
+        payment.setOrder(this);
     }
 
     @PrePersist

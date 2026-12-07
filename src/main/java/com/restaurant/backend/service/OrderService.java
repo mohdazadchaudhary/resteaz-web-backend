@@ -1,29 +1,38 @@
 package com.restaurant.backend.service;
 
+import com.restaurant.backend.dto.DeliveryRequest;
 import com.restaurant.backend.dto.OrderItemRequest;
 import com.restaurant.backend.dto.OrderItemAddOnRequest;
 import com.restaurant.backend.dto.OrderItemAddOnResponse;
 import com.restaurant.backend.dto.OrderItemResponse;
 import com.restaurant.backend.dto.OrderRequest;
 import com.restaurant.backend.dto.OrderResponse;
+import com.restaurant.backend.dto.PaymentResponse;
 import com.restaurant.backend.entity.MenuItem;
 import com.restaurant.backend.entity.AddOn;
 import com.restaurant.backend.entity.Order;
+import com.restaurant.backend.entity.OrderFulfilment;
 import com.restaurant.backend.entity.OrderItem;
 import com.restaurant.backend.entity.OrderItemAddOn;
 import com.restaurant.backend.entity.OrderStatus;
+import com.restaurant.backend.entity.Payment;
+import com.restaurant.backend.entity.PaymentMethod;
 import com.restaurant.backend.entity.PaymentStatus;
 import com.restaurant.backend.entity.Restaurant;
 import com.restaurant.backend.entity.RestaurantTable;
+import com.restaurant.backend.entity.RoutePreference;
 import com.restaurant.backend.repository.MenuItemRepository;
 import com.restaurant.backend.repository.AddOnRepository;
 import com.restaurant.backend.repository.OrderRepository;
+import com.restaurant.backend.repository.RestaurantRepository;
 import com.restaurant.backend.repository.RestaurantTableRepository;
+import com.restaurant.backend.service.routing.RoutePoint;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,18 +44,30 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final RestaurantTableRepository tableRepository;
+    private final RestaurantRepository restaurantRepository;
     private final MenuItemRepository menuItemRepository;
     private final AddOnRepository addOnRepository;
+    private final PaymentService paymentService;
+    private final DeliveryPricingService deliveryPricingService;
+    private final DeliveryService deliveryService;
 
     public OrderService(
             OrderRepository orderRepository,
             RestaurantTableRepository tableRepository,
+            RestaurantRepository restaurantRepository,
             MenuItemRepository menuItemRepository,
-            AddOnRepository addOnRepository) {
+            AddOnRepository addOnRepository,
+            PaymentService paymentService,
+            DeliveryPricingService deliveryPricingService,
+            DeliveryService deliveryService) {
         this.orderRepository = orderRepository;
         this.tableRepository = tableRepository;
+        this.restaurantRepository = restaurantRepository;
         this.menuItemRepository = menuItemRepository;
         this.addOnRepository = addOnRepository;
+        this.paymentService = paymentService;
+        this.deliveryPricingService = deliveryPricingService;
+        this.deliveryService = deliveryService;
     }
 
     @Transactional
@@ -54,38 +75,74 @@ public class OrderService {
         if (request == null) {
             throw new IllegalArgumentException("Order request is required");
         }
-
-        String qrToken = request.getQrToken() == null ? "" : request.getQrToken().trim();
-        if (qrToken.isEmpty()) {
-            throw new IllegalArgumentException("Table QR token is required");
+        if (request.getPaymentMethod() == null) {
+            throw new IllegalArgumentException("Payment method is required");
         }
+        OrderFulfilment fulfilment = request.getFulfilment() == null
+                ? OrderFulfilment.DINE_IN
+                : request.getFulfilment();
 
         String idempotencyKey = request.getIdempotencyKey() == null ? "" : request.getIdempotencyKey().trim();
         if (idempotencyKey.isEmpty() || idempotencyKey.length() > 128) {
             throw new IllegalArgumentException("A valid idempotency key (up to 128 characters) is required");
         }
 
-        RestaurantTable table = tableRepository.findByQrToken(qrToken)
-                .orElseThrow(() -> new IllegalArgumentException("Invalid QR token"));
-        if (!table.isActive()) {
-            throw new IllegalArgumentException("Table is not active");
-        }
+        RestaurantTable table = null;
+        Restaurant restaurant;
+        String deliveryAddress = null;
+        RoutePoint deliveryDestination = null;
 
-        Restaurant restaurant = table.getRestaurant();
-        if (restaurant == null || !restaurant.isActive()) {
-            throw new IllegalArgumentException("Restaurant is not active");
-        }
-        if (!Objects.equals(request.getTableId(), table.getId())) {
-            throw new IllegalArgumentException("Table ID does not match the scanned QR code");
-        }
-        if (!Objects.equals(request.getRestaurantId(), restaurant.getId())) {
-            throw new IllegalArgumentException("Restaurant ID does not match the scanned QR code");
+        if (fulfilment == OrderFulfilment.DINE_IN) {
+            String qrToken = request.getQrToken() == null ? "" : request.getQrToken().trim();
+            if (qrToken.isEmpty()) {
+                throw new IllegalArgumentException("Table QR token is required");
+            }
+            table = tableRepository.findByQrToken(qrToken)
+                    .orElseThrow(() -> new IllegalArgumentException("Invalid QR token"));
+            if (!table.isActive()) {
+                throw new IllegalArgumentException("Table is not active");
+            }
+            restaurant = table.getRestaurant();
+            if (restaurant == null || !restaurant.isActive()) {
+                throw new IllegalArgumentException("Restaurant is not active");
+            }
+            if (!Objects.equals(request.getTableId(), table.getId())) {
+                throw new IllegalArgumentException("Table ID does not match the scanned QR code");
+            }
+            if (!Objects.equals(request.getRestaurantId(), restaurant.getId())) {
+                throw new IllegalArgumentException("Restaurant ID does not match the scanned QR code");
+            }
+        } else {
+            if (request.getRestaurantId() == null) {
+                throw new IllegalArgumentException(
+                        "Restaurant ID is required for " + fulfilment + " orders");
+            }
+            restaurant = restaurantRepository.findById(request.getRestaurantId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Restaurant not found with id: " + request.getRestaurantId()));
+            if (!restaurant.isActive()) {
+                throw new IllegalArgumentException("Restaurant is not active");
+            }
+            if (fulfilment == OrderFulfilment.DELIVERY) {
+                deliveryAddress = trimToNull(request.getDeliveryAddress());
+                if (deliveryAddress == null) {
+                    throw new IllegalArgumentException("Delivery address is required");
+                }
+                if (deliveryAddress.length() > 500) {
+                    throw new IllegalArgumentException("Delivery address must be at most 500 characters");
+                }
+                if (request.getDeliveryLatitude() == null || request.getDeliveryLongitude() == null) {
+                    throw new IllegalArgumentException("Delivery latitude and longitude are required");
+                }
+                deliveryDestination = new RoutePoint(
+                        request.getDeliveryLatitude(), request.getDeliveryLongitude());
+            }
         }
 
         Order existingOrder = orderRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
         if (existingOrder != null) {
-            if (!existingOrder.getTable().getId().equals(table.getId())
-                    || !sameItems(existingOrder, request.getItems())) {
+            if (!sameOrderContext(existingOrder, request, fulfilment, table,
+                    deliveryAddress, deliveryDestination)) {
                 throw new IllegalStateException("Idempotency key was already used for a different order");
             }
             return mapToResponse(existingOrder);
@@ -166,16 +223,31 @@ public class OrderService {
             totalAmount = totalAmount.add(orderItem.getSubtotal());
         }
 
+        BigDecimal deliveryFee = BigDecimal.ZERO;
+        if (fulfilment == OrderFulfilment.DELIVERY) {
+            DeliveryPricingService.PricingQuote quote = deliveryPricingService.quote(
+                    restaurant, deliveryDestination, totalAmount);
+            deliveryFee = quote.finalFee();
+        }
+
         // Create order
         Order order = new Order();
+        order.setFulfilment(fulfilment);
         order.setRestaurant(restaurant);
         order.setTable(table);
         order.setStatus(OrderStatus.PENDING);
-        order.setPaymentStatus(PaymentStatus.UNPAID);
+        order.setPaymentMethod(request.getPaymentMethod());
+        order.setPaymentStatus(PaymentStatus.PENDING);
         order.setIdempotencyKey(idempotencyKey);
         order.setCustomerName(trimToNull(request.getCustomerName()));
         order.setCustomerPhone(trimToNull(request.getCustomerPhone()));
-        order.setTotalAmount(totalAmount);
+        if (deliveryDestination != null) {
+            order.setDeliveryAddress(deliveryAddress);
+            order.setDeliveryLatitude(deliveryDestination.latitude());
+            order.setDeliveryLongitude(deliveryDestination.longitude());
+        }
+        order.setDeliveryFee(fulfilment == OrderFulfilment.DELIVERY ? deliveryFee : null);
+        order.setTotalAmount(totalAmount.add(deliveryFee));
         order.setItems(orderItems);
 
         // Set order reference in order items
@@ -184,7 +256,53 @@ public class OrderService {
         }
 
         Order savedOrder = orderRepository.save(order);
+        if (request.getPaymentMethod() == PaymentMethod.COUNTER) {
+            paymentService.createPayment(savedOrder, PaymentMethod.COUNTER, null);
+        }
+        if (fulfilment == OrderFulfilment.DELIVERY) {
+            deliveryService.createDelivery(new DeliveryRequest(
+                    savedOrder.getId(), null, deliveryAddress,
+                    deliveryDestination.latitude(), deliveryDestination.longitude(),
+                    RoutePreference.FASTEST_TIME, null, null));
+        }
         return mapToResponse(savedOrder);
+    }
+
+    @Transactional
+    public OrderResponse initiatePayment(Long orderId, String demoOutcome) {
+        Order order = orderRepository.findByIdWithItems(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found with id: " + orderId));
+        if (order.getPaymentMethod() != PaymentMethod.UPI) {
+            throw new IllegalStateException("Only UPI orders can be paid online");
+        }
+        if (order.getPaymentStatus() == PaymentStatus.SUCCESS) {
+            return mapToResponse(order);
+        }
+        if (demoOutcome != null && !demoOutcome.isBlank() && !paymentService.isMockProvider()) {
+            throw new IllegalArgumentException("Demo payment outcomes are only supported by the mock provider");
+        }
+        paymentService.createPayment(order, PaymentMethod.UPI, demoOutcome);
+        return mapToResponse(orderRepository.save(order));
+    }
+
+    @Transactional
+    public OrderResponse retryPayment(Long orderId, String demoOutcome) {
+        Order order = orderRepository.findByIdWithItems(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found with id: " + orderId));
+        if (order.getPaymentMethod() != PaymentMethod.UPI) {
+            throw new IllegalStateException("Only UPI orders can retry online payment");
+        }
+        if (order.getPaymentStatus() == PaymentStatus.SUCCESS) {
+            return mapToResponse(order);
+        }
+        if (order.getPaymentStatus() != PaymentStatus.FAILED) {
+            throw new IllegalStateException("Only failed UPI payments can be retried");
+        }
+        if (demoOutcome != null && !demoOutcome.isBlank()
+                && !paymentService.isMockProvider()) {
+            throw new IllegalArgumentException("Demo payment outcomes are only supported by the mock provider");
+        }
+        return initiatePayment(orderId, demoOutcome);
     }
 
     private boolean sameItems(Order order, List<OrderItemRequest> requestedItems) {
@@ -217,6 +335,43 @@ public class OrderService {
                     1, Integer::sum);
         }
         return savedItems.equals(requestedOrderItems);
+    }
+
+    private boolean sameOrderContext(Order existingOrder, OrderRequest request,
+                                     OrderFulfilment fulfilment, RestaurantTable table,
+                                     String deliveryAddress, RoutePoint deliveryDestination) {
+        if (effectiveFulfilment(existingOrder) != fulfilment) {
+            return false;
+        }
+        if (existingOrder.getPaymentMethod() != request.getPaymentMethod()) {
+            return false;
+        }
+        if (table == null) {
+            if (existingOrder.getTable() != null) {
+                return false;
+            }
+        } else if (existingOrder.getTable() == null
+                || !existingOrder.getTable().getId().equals(table.getId())) {
+            return false;
+        }
+        if (fulfilment == OrderFulfilment.DELIVERY) {
+            if (!Objects.equals(existingOrder.getDeliveryAddress(), deliveryAddress)) {
+                return false;
+            }
+            if (existingOrder.getDeliveryLatitude() == null
+                    || existingOrder.getDeliveryLongitude() == null) {
+                return false;
+            }
+            if (Math.abs(existingOrder.getDeliveryLatitude() - deliveryDestination.latitude()) > 1e-9
+                    || Math.abs(existingOrder.getDeliveryLongitude() - deliveryDestination.longitude()) > 1e-9) {
+                return false;
+            }
+        }
+        return sameItems(existingOrder, request.getItems());
+    }
+
+    private static OrderFulfilment effectiveFulfilment(Order order) {
+        return order.getFulfilment() == null ? OrderFulfilment.DINE_IN : order.getFulfilment();
     }
 
     private OrderItemKey orderItemKey(Long menuItemId, int quantity, Map<Long, Integer> addOns) {
@@ -294,12 +449,24 @@ public class OrderService {
         OrderResponse response = new OrderResponse();
         response.setId(order.getId());
         response.setRestaurantId(order.getRestaurant().getId());
-        response.setTableId(order.getTable().getId());
-        response.setTableNumber(order.getTable().getTableNumber());
+        if (order.getTable() != null) {
+            response.setTableId(order.getTable().getId());
+            response.setTableNumber(order.getTable().getTableNumber());
+        }
+        response.setFulfilment(effectiveFulfilment(order).name());
         response.setStatus(order.getStatus().name());
         response.setPaymentStatus(order.getPaymentStatus().name());
+        response.setPaymentMethod(order.getPaymentMethod().name());
+        order.getPayments().stream()
+                .max(Comparator.comparing(Payment::getCreatedAt, Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparing(Payment::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .ifPresent(payment -> response.setPayment(mapPayment(payment)));
         response.setCustomerName(order.getCustomerName());
         response.setCustomerPhone(order.getCustomerPhone());
+        response.setDeliveryAddress(order.getDeliveryAddress());
+        response.setDeliveryLatitude(order.getDeliveryLatitude());
+        response.setDeliveryLongitude(order.getDeliveryLongitude());
+        response.setDeliveryFee(order.getDeliveryFee());
         response.setTotalAmount(order.getTotalAmount());
         response.setCreatedAt(order.getCreatedAt());
         response.setUpdatedAt(order.getUpdatedAt());
@@ -309,6 +476,21 @@ public class OrderService {
                 .collect(Collectors.toList());
         response.setItems(itemResponses);
 
+        return response;
+    }
+
+    private PaymentResponse mapPayment(Payment payment) {
+        PaymentResponse response = new PaymentResponse();
+        response.setId(payment.getId());
+        response.setAmount(payment.getAmount());
+        response.setCurrency(payment.getCurrency());
+        response.setMethod(payment.getMethod().name());
+        response.setProvider(payment.getProvider());
+        response.setProviderOrderId(payment.getProviderOrderId());
+        response.setProviderPaymentId(payment.getProviderPaymentId());
+        response.setProviderSignature(payment.getProviderSignature());
+        response.setStatus(payment.getStatus().name());
+        response.setDemo(payment.getProvider().startsWith("MOCK_"));
         return response;
     }
 

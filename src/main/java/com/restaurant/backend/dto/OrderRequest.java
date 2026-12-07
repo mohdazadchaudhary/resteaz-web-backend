@@ -1,5 +1,8 @@
 package com.restaurant.backend.dto;
 
+import com.restaurant.backend.entity.OrderFulfilment;
+import com.restaurant.backend.entity.PaymentMethod;
+
 import java.util.List;
 
 public class OrderRequest {
@@ -9,6 +12,11 @@ public class OrderRequest {
     private Long tableId;
     private String customerName;
     private String customerPhone;
+    private PaymentMethod paymentMethod = PaymentMethod.COUNTER;
+    private OrderFulfilment fulfilment = OrderFulfilment.DINE_IN;
+    private String deliveryAddress;
+    private Double deliveryLatitude;
+    private Double deliveryLongitude;
     private List<OrderItemRequest> items;
 
     public OrderRequest() {
@@ -60,6 +68,46 @@ public class OrderRequest {
 
     public void setCustomerPhone(String customerPhone) {
         this.customerPhone = customerPhone;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
+
+    public OrderFulfilment getFulfilment() {
+        return fulfilment;
+    }
+
+    public void setFulfilment(OrderFulfilment fulfilment) {
+        this.fulfilment = fulfilment;
+    }
+
+    public String getDeliveryAddress() {
+        return deliveryAddress;
+    }
+
+    public void setDeliveryAddress(String deliveryAddress) {
+        this.deliveryAddress = deliveryAddress;
+    }
+
+    public Double getDeliveryLatitude() {
+        return deliveryLatitude;
+    }
+
+    public void setDeliveryLatitude(Double deliveryLatitude) {
+        this.deliveryLatitude = deliveryLatitude;
+    }
+
+    public Double getDeliveryLongitude() {
+        return deliveryLongitude;
+    }
+
+    public void setDeliveryLongitude(Double deliveryLongitude) {
+        this.deliveryLongitude = deliveryLongitude;
     }
 
     public List<OrderItemRequest> getItems() {

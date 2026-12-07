@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.List;
 
@@ -15,8 +16,17 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     Optional<Order> findByIdempotencyKey(String idempotencyKey);
 
+    @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.menuItem mi "
+            + "LEFT JOIN FETCH mi.category "
+            + "WHERE o.createdAt BETWEEN :from AND :to ORDER BY o.createdAt")
+    List<Order> findByCreatedAtBetweenWithItems(
+            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.menuItem "
-            + "WHERE o.restaurant.id = :restaurantId ORDER BY o.createdAt DESC")
+            + "WHERE o.restaurant.id = :restaurantId AND "
+            + "(o.paymentMethod = com.restaurant.backend.entity.PaymentMethod.COUNTER "
+            + "OR o.paymentStatus = com.restaurant.backend.entity.PaymentStatus.SUCCESS) "
+            + "ORDER BY o.createdAt DESC")
     List<Order> findByRestaurantIdWithItems(@Param("restaurantId") Long restaurantId);
 
     @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.menuItem "

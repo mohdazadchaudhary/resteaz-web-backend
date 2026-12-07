@@ -1,6 +1,8 @@
 package com.restaurant.backend.entity;
 
 public enum PaymentStatus {
-    UNPAID,
-    PAID
+    PENDING,
+    SUCCESS,
+    FAILED,
+    REFUNDED
 }

@@ -8,17 +8,17 @@ Node 24.15.0, Next.js 16.3.5, MapLibre GL JS 6.21.0.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend | `cd restaurant-backend; .\mvnw.cmd test` | **85 tests, 0 failures, 0 errors** |
+| Backend | `cd restaurant-backend; .\mvnw.cmd test` | **91 tests, 0 failures, 0 errors** |
 | Frontend unit | `cd resteaz-web; npm test` | **7 tests passed** (1 file) |
 | Frontend typecheck | `npx tsc --noEmit` | **Pass** |
-| Frontend production build | `npm run build` | **Pass**, 22 routes |
+| Frontend production build | `npm run build` | **Pass**, 23 routes |
 | Frontend lint | `npm run lint` | **0 errors**, 28 advisory warnings (`react-hooks/set-state-in-effect` kept as a documented warning) |
 
 Backend test groups include: menu/order/payment services, routing engine
 (Dijkstra, one-way, snapping), OSM importer, delivery pricing, delivery service,
 road-network bounding box, inventory, purchasing, attendance, payroll,
-analytics and CSV reports, plus PostgreSQL-backed Spring context and
-repository flows.
+analytics and CSV reports, staff authentication/tokens, plus PostgreSQL-backed
+Spring context and repository flows.
 
 Frontend Vitest tests cover coordinate validation, distance/duration/currency
 formatting and map bounds.
@@ -31,6 +31,8 @@ with a real browser and the real PostgreSQL database.
 | Workflow | Steps exercised | Result |
 |---|---|---|
 | Admin overview | `/admin` loaded KPIs from the DB (7 orders, AOV ₹280.67, tables, deliveries) | Pass |
+| Admin auth | Unauthenticated `/admin` redirected to `/admin/login`; `admin` / `admin123` signed in; header showed the user and role; sign-out cleared the session | Pass |
+| RBAC | Created `kitchen.demo` (KITCHEN); its sidebar showed only Kitchen Display and it was redirected to `/admin/kitchen`; direct `/admin/payroll` returned 403 | Pass |
 | Sales analytics | `/admin/sales` range filters, series, breakdowns | Pass |
 | Inventory | Created "Basmati Rice" (5 kg minimum), recorded a PURCHASE movement of 10 kg | Pass - stock 10 kg, value ₹600, ledger entry `+10`, low-stock alert cleared |
 | Employees | Created `EMP-001` Asha Sharma, Head Chef, ₹30,000 | Pass |

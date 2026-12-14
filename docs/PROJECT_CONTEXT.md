@@ -39,6 +39,8 @@ the frontend reads `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_APP_URL` from
   Inventory, Suppliers/Purchases, Employees, Attendance, Payroll, Delivery,
   Customers, Payments, Reports (CSV), Settings, Audit. Existing Tables & QR and
   Menu pages now run inside the admin shell.
+- Staff authentication and RBAC: bearer-token login at `/admin/login`, roles
+  `ADMIN` / `MANAGER` / `KITCHEN`, protected admin APIs and staff mutations.
 - Audit log for admin mutations.
 
 ## 3. How to run
@@ -54,8 +56,12 @@ npm run dev
 ```
 
 - Customer app: http://localhost:3000
-- Admin console: http://localhost:3000/admin
+- Admin console: http://localhost:3000/admin (sign-in at `/admin/login`)
 - Backend: http://localhost:8080
+
+Development bootstrap credentials are `admin` / `admin123`; set
+`ADMIN_USERNAME` and `ADMIN_PASSWORD` before deploying. Staff accounts are
+managed in Admin → Settings → Staff users & roles.
 
 Java 25 comes from `JAVA_HOME` (`C:\Users\Mohd\.jdk\jdk-25.0.5.1+2`); the `java`
 on PATH is 24, so run the packaged jar with `$env:JAVA_HOME\bin\java.exe`.
@@ -64,53 +70,59 @@ on PATH is 24, so run the packaged jar with `$env:JAVA_HOME\bin\java.exe`.
 
 | Check | Command | Last result |
 |---|---|---|
-| Backend | `cd restaurant-backend; .\mvnw.cmd test` | 85 tests, 0 failures |
+| Backend | `cd restaurant-backend; .\mvnw.cmd test` | 91 tests, 0 failures |
 | Frontend unit | `cd resteaz-web; npm test` | 7 tests pass |
 | Typecheck | `npx tsc --noEmit` | pass |
-| Build | `npm run build` | pass, 22 routes |
+| Build | `npm run build` | pass, 23 routes |
 | Lint | `npm run lint` | 0 errors, advisory warnings only |
 
 ## 5. Known gaps / next tasks (priority order)
 
-1. **Authentication and RBAC** - no login; `/api/admin/**` is open. Highest
-   priority before any production use.
-2. **Table sessions, occupancy and bill settlement** - tables have no session
+1. **Table sessions, occupancy and bill settlement** - tables have no session
    or checkout state yet.
-3. **Realtime push** - KDS/orders/delivery poll every 8-15 s; WebSocket
+2. **Realtime push** - KDS/orders/delivery poll every 8-15 s; WebSocket
    dependency exists but no endpoint.
-4. **Per-item KDS preparation** and priority rules.
-5. **Offers & discounts** - sidebar entry is marked "Soon"; no backend module.
-6. **OSM PBF import** (currently `.osm` XML only) and **address geocoding**
+3. **Per-item KDS preparation** and priority rules.
+4. **Offers & discounts** - sidebar entry is marked "Soon"; no backend module.
+5. **OSM PBF import** (currently `.osm` XML only) and **address geocoding**
    (see `resteaz-web/GEOCODING.md`).
-7. **PDF/Excel reports** - CSV exports exist.
-8. Pagination/saved filters for large admin lists.
-9. Demo videos in MP4 (ffmpeg not installed; MKV recordings exist).
+6. **PDF/Excel reports** - CSV exports exist.
+7. Pagination/saved filters for large admin lists.
+8. Demo videos in MP4 (ffmpeg not installed; MKV recordings exist).
+9. Customer accounts, password reset and MFA (staff auth is implemented).
 
 ## 6. Tomorrow's test plan
 
-1. Start PostgreSQL, backend and frontend (section 3).
+1. Start PostgreSQL, backend and frontend (section 3). Open `/admin`; it should
+   redirect to `/admin/login`. Sign in with `admin` / `admin123`.
 2. Open `/admin` and check each module: overview KPIs, sales range, orders,
    inventory (create item + stock movement), suppliers (create supplier +
    purchase + payment), employees, attendance, payroll (generate + mark paid),
-   delivery board, reports CSV, audit logs.
+   delivery board, reports CSV, audit logs, staff users in Settings.
 3. Open `/` and test: QR table selection, dine-in order, delivery mode
    (select destination on the map, address, fee breakdown, place order),
    pickup order, UPI mock success/failure/retry, order tracking, KDS status
-   updates.
+   updates (signed in).
 4. Regression check: existing menu/category/add-on admin and image upload.
-5. For a Mumbai run: set `OSM_IMPORT_FILE` to a Mumbai `.osm` extract,
+5. RBAC check: create a KITCHEN user in Settings, sign out and sign in as it;
+   only the Kitchen Display should be visible and `/admin/payroll` should
+   return 403.
+6. For a Mumbai run: set `OSM_IMPORT_FILE` to a Mumbai `.osm` extract,
    `OSM_IMPORT_REPLACE=true`, `DELIVERY_ORIGIN_LATITUDE/LONGITUDE` to the
    restaurant, and restart the backend.
 
 Known caveats while testing:
 
-- No login exists, so every admin API is reachable.
+- Development admin credentials are `admin` / `admin123`; production must set
+  `ADMIN_PASSWORD`.
+- Tokens are tab-scoped in `sessionStorage`; there is no password reset or MFA.
 - MapLibre's worker is served from `resteaz-web/public/maplibre/`; keep it in
   sync after upgrading `maplibre-gl`.
 - OSM raster tiles are for development; use a compliant tile provider later.
 - The delivery address is typed by the user; there is no geocoding.
 - Demo data from the verification run exists in the dev DB: orders #41-43,
-  deliveries #6/#10, "Basmati Rice", `EMP-001`, one attendance and one payroll.
+  deliveries #6/#10, "Basmati Rice", `EMP-001`, one attendance and one payroll,
+  and the `kitchen.demo` staff account.
 
 ## 7. Shared artifacts
 
@@ -133,3 +145,7 @@ Known caveats while testing:
 - The React Compiler rule `react-hooks/set-state-in-effect` is kept as a warning
   (documented in `eslint.config.mjs`) because client-side data loading
   intentionally flips loading state in effects.
+- Staff auth uses Spring Security with opaque bearer tokens rather than
+  Firebase/Supabase: no external project credentials are required, and RBAC
+  must be enforced by Spring anyway. A managed identity provider can replace the
+  login endpoint later without changing the authorization model.

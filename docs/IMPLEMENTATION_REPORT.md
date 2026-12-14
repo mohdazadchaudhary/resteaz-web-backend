@@ -84,6 +84,23 @@ end. No feature is claimed unless it works against the running application.
 - Fixed the API wrapper bug where an empty successful response (e.g. DELETE)
   was parsed as JSON and reported as a failure.
 
+### 1.8 Staff authentication and role-based access control
+
+- Stateless bearer-token authentication with Spring Security: `AppUser`,
+  `AuthToken`, `UserRole`, `AuthTokenFilter`, `SecurityConfig`.
+- Roles: `ADMIN` (everything), `MANAGER` (daily operations), `KITCHEN`
+  (kitchen/order queue).
+- Endpoints: `POST /api/auth/login`, `GET /api/auth/me`,
+  `POST /api/auth/logout`, and ADMIN-only `/api/admin/users` for staff account
+  management.
+- Passwords are BCrypt hashes; only SHA-256 hashes of tokens are stored. The
+  first admin is bootstrapped from `ADMIN_USERNAME` / `ADMIN_PASSWORD`, and the
+  token TTL is `AUTH_TOKEN_TTL_HOURS` (default 12).
+- Admin APIs and staff mutations are protected; customer menu, ordering and
+  payment endpoints remain public.
+- Frontend: `/admin/login`, an auth gate around the console, role-filtered
+  sidebar, sign-out, and staff-user management in Settings.
+
 ## 2. Features that existed and were repaired
 
 | Existing issue | Resolution |
@@ -191,6 +208,20 @@ Created:
 - Tests: `lib/delivery.test.ts`.
 - Assets: `public/maplibre/maplibre-gl-worker.mjs`.
 - Documentation: `GEOCODING.md`.
+
+### Auth additions (2026-12-14)
+
+Backend created: `UserRole`, `AppUser`, `AuthToken`, `AppUserRepository`,
+`AuthTokenRepository`, `AuthDtos`, `AuthTokenService`, `AuthTokenFilter`,
+`AuthBootstrap`, `SecurityBeansConfig`, `AuthController`, `AdminUserController`,
+`AuthTokenServiceTest`. Modified: `SecurityConfig`, `ApiExceptionHandler`,
+`application.properties`, `.env.example`, `README.md`.
+
+Frontend created: `lib/auth.ts`, `app/admin/login/page.tsx`,
+`components/admin/AdminAuthGate.tsx`, `components/admin/StaffUsersCard.tsx`.
+Modified: `components/admin/AdminShell.tsx`, `app/admin/layout.tsx`,
+`app/admin/settings/page.tsx`, `app/page.tsx`, `lib/api.ts`, `lib/adminApi.ts`,
+`README.md`.
 
 ## 7. How to run
 

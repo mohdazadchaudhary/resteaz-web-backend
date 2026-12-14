@@ -3,6 +3,43 @@
 Chronological log of changes to RestEaz. Timestamps are local to the development
 machine (Asia/Kolkata, UTC+05:30).
 
+## 2026-12-14 22:26 (+05:30) - Staff authentication and role-based access control
+
+### Backend
+
+- Added `AppUser` and `AuthToken` entities plus `UserRole`
+  (`ADMIN`, `MANAGER`, `KITCHEN`). Passwords are BCrypt hashes; only SHA-256
+  hashes of bearer tokens are stored.
+- Added `/api/auth/login`, `/api/auth/me`, `/api/auth/logout` and
+  `/api/admin/users` (list/create/update, ADMIN only).
+- Replaced the permissive security configuration with stateless bearer-token
+  security: admin APIs and staff mutations are protected while customer menu,
+  ordering and payment endpoints remain public. ADMIN has full access, MANAGER
+  runs operations, KITCHEN works the order queue.
+- The first admin is bootstrapped from `ADMIN_USERNAME` / `ADMIN_PASSWORD`;
+  token lifetime is `AUTH_TOKEN_TTL_HOURS` (default 12).
+- `AuthTokenServiceTest` added (6 tests). Backend total: **91 tests**.
+
+### Frontend
+
+- Added tab-scoped session storage (`lib/auth.ts`), bearer headers in both API
+  clients, a `/admin/login` page, an auth gate around the admin console,
+  sign-out, role-filtered navigation and ADMIN-only staff user management in
+  Settings.
+- KITCHEN users are redirected to the Kitchen Display; the in-page KDS status
+  actions are disabled when signed out.
+- Spring error bodies are normalized into readable messages.
+- Verified in the browser: unauthenticated `/admin` redirects to login; admin
+  login works; KITCHEN navigation is restricted; a direct `/admin/payroll`
+  request returns 403; sign-out clears the session.
+
+### Notes
+
+- Development bootstrap credentials are `admin` / `admin123`; set
+  `ADMIN_PASSWORD` before deploying.
+- Tokens live in `sessionStorage` (tab-scoped). Customer accounts, password
+  reset and MFA are not implemented.
+
 ## 2026-12-07 19:04 (+05:30) - Context handoff and repository synchronization
 
 - Saved `PROJECT_CONTEXT.md` with the current state, run instructions, test

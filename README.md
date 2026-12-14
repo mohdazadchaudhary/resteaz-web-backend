@@ -208,6 +208,37 @@ Delivery order example:
 
 Order responses now include `fulfilment`, `deliveryAddress`, `deliveryLatitude`, `deliveryLongitude` and `deliveryFee`; `tableId`/`tableNumber` are null for delivery and pickup orders. Idempotency compares the fulfilment, restaurant, table (dine-in) or destination (delivery), payment method and items.
 
+## Authentication & RBAC
+
+Staff authenticate with `POST /api/auth/login` and receive an opaque bearer token:
+
+```json
+{ "username": "admin", "password": "admin123" }
+```
+
+Send `Authorization: Bearer <token>` on protected requests. `GET /api/auth/me`
+returns the current user and `POST /api/auth/logout` revokes the token. Only the
+SHA-256 hash of a token is stored; tokens expire after `AUTH_TOKEN_TTL_HOURS`
+(default 12).
+
+| Role | Access |
+|---|---|
+| `ADMIN` | Everything, including employees, attendance, payroll, audit logs and staff users |
+| `MANAGER` | Operations: analytics, orders, menu, tables, restaurants, inventory, purchases, delivery, reports |
+| `KITCHEN` | Kitchen queue and order status transitions |
+
+The first admin is created from `ADMIN_USERNAME` / `ADMIN_PASSWORD` at startup.
+Additional staff accounts are managed through `/api/admin/users` (ADMIN only) or
+Admin → Settings in the frontend.
+
+Customer endpoints (menu, tables, placing orders, payment initiation, order
+tracking, routing and pricing previews) stay public. Admin APIs and staff
+mutations (menu/table/category/add-on/restaurant writes, order status/cancel,
+delivery mutations) require a token.
+
+> Development default: `admin` / `admin123`. Set `ADMIN_PASSWORD` before
+> deploying. Customer accounts, password reset and MFA are not implemented.
+
 ## Admin ERP APIs
 
 The admin console calls endpoints under `/api/admin/**`. Responses are JSON unless noted. Errors use `400` (invalid input), `404` (missing record), `409` (business conflict) or `503` (routing/network unavailable) via `ApiExceptionHandler`.

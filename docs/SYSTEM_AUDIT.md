@@ -36,7 +36,7 @@ routing and order-fulfilment work below.
 | Delivery + maps | Working (frontend) | MapLibre map, OSM tiles, backend route geometry, pricing, active deliveries |
 | OSM routing | Working | XML import, bbox network API, Dijkstra |
 | Admin dashboard | Missing | no shell, no analytics, no separate admin experience |
-| Auth / RBAC | Missing | `SecurityConfig` permits every request, CSRF disabled, CORS `*` |
+| Auth / RBAC | Working (staff) | Bearer-token login with ADMIN/MANAGER/KITCHEN roles; customer accounts, password reset and MFA still missing |
 | Sales analytics / reports | Missing | no aggregation or export endpoints |
 | Inventory / grocery | Missing | no entities, APIs or UI |
 | Suppliers / purchases | Missing | no entities, APIs or UI |
@@ -85,12 +85,16 @@ routing and order-fulfilment work below.
 
 ## 5. Security findings
 
-- All endpoints are public; there is no login.
-- CSRF is disabled globally and CORS allows all origins.
-- Payment provider secrets are read from environment variables (good), but
-  there are no protected admin APIs.
-- No rate limiting, no input-size limits beyond multipart, no audit trail.
-- The frontend has no auth state or protected routes.
+- ~~All endpoints are public; there is no login.~~ Staff authentication and
+  role-based access control are now implemented for admin APIs and staff
+  mutations (ADMIN/MANAGER/KITCHEN). Customer-facing endpoints intentionally
+  remain public.
+- CSRF is disabled because the API is stateless and uses bearer tokens; CORS
+  still allows all origins and should be restricted in production.
+- Payment provider secrets are read from environment variables (good).
+- Still open: no rate limiting, no password reset/MFA, tokens are tab-scoped in
+  sessionStorage, and the default development admin password must be changed.
+- Audit logging now covers sensitive admin mutations and login events.
 
 ## 6. Performance findings
 
@@ -145,7 +149,8 @@ Status updated 2026-12-07 after the overhaul.
 - [ ] Optional WebSocket push updates (views still poll).
 
 ### P5 – Security, sessions and realtime
-- [ ] Authentication and role-based access control (high priority).
+- [x] Staff authentication and role-based access control (ADMIN/MANAGER/KITCHEN).
+      Customer accounts, password reset and MFA remain open.
 - [ ] Table sessions, occupancy and bill settlement.
 - [ ] WebSocket order updates.
 - [x] Audit logging on sensitive admin mutations.

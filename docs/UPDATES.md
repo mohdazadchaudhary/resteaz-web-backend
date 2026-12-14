@@ -3,6 +3,14 @@
 Chronological log of changes to RestEaz. Timestamps are local to the development
 machine (Asia/Kolkata, UTC+05:30).
 
+## 2026-12-14 22:44 (+05:30) - Product requirements document
+
+- Added `PRD.md`: product summary, personas, prioritized functional
+  requirements (P0/P1/P2) with acceptance criteria and honest per-module status,
+  non-functional requirements, UX principles, release phases, open questions,
+  out-of-scope list and end-to-end acceptance scenarios.
+- Mirrored into both repositories under `docs/`.
+
 ## 2026-12-14 22:39 (+05:30) - Staff account deletion, auth-table migration and database verification
 
 - Added `DELETE /api/admin/users/{id}` (ADMIN only): revokes the user's tokens,

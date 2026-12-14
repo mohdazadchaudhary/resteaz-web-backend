@@ -39,4 +39,11 @@ public class AdminUserController {
                                    @RequestBody UpdateUserRequest request) {
         return authTokenService.updateUser(id, request);
     }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteUser(@PathVariable Long id,
+                           org.springframework.security.core.Authentication authentication) {
+        authTokenService.deleteUser(id, authentication == null ? null : authentication.getName());
+    }
 }

@@ -42,11 +42,13 @@ public class AuthTokenService {
     private final AppUserRepository userRepository;
     private final AuthTokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuditLogService auditLogService;
     private final long tokenTtlHours;
 
     public AuthTokenService(AppUserRepository userRepository,
                             AuthTokenRepository tokenRepository,
                             PasswordEncoder passwordEncoder,
+                            AuditLogService auditLogService,
                             @Value("${app.security.token-ttl-hours:12}") long tokenTtlHours) {
         if (tokenTtlHours <= 0) {
             throw new IllegalArgumentException("Token TTL must be positive");
@@ -54,6 +56,7 @@ public class AuthTokenService {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.passwordEncoder = passwordEncoder;
+        this.auditLogService = auditLogService;
         this.tokenTtlHours = tokenTtlHours;
     }
 
@@ -143,7 +146,9 @@ public class AuthTokenService {
         user.setUsername(username);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setRole(parseRole(request.role()));
-        return mapUser(userRepository.save(user));
+        AppUser saved = userRepository.save(user);
+        auditLogService.record("CREATE", "USER", saved.getId(), saved.getUsername() + " " + saved.getRole());
+        return mapUser(saved);
     }
 
     @Transactional
@@ -162,7 +167,29 @@ public class AuthTokenService {
         }
         user.setRole(nextRole);
         user.setActive(nextActive);
-        return mapUser(userRepository.save(user));
+        AppUser saved = userRepository.save(user);
+        auditLogService.record("UPDATE", "USER", saved.getId(),
+                saved.getUsername() + " " + saved.getRole() + " active=" + saved.isActive());
+        return mapUser(saved);
+    }
+
+    @Transactional
+    public void deleteUser(Long id, String actorUsername) {
+        if (id == null) {
+            throw new IllegalArgumentException("User ID is required");
+        }
+        AppUser user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        if (actorUsername != null && actorUsername.equalsIgnoreCase(user.getUsername())) {
+            throw new IllegalStateException("You cannot delete your own account");
+        }
+        if (user.getRole() == UserRole.ADMIN && user.isActive()
+                && userRepository.countByRoleAndActiveTrue(UserRole.ADMIN) <= 1) {
+            throw new IllegalStateException("At least one active admin account is required");
+        }
+        tokenRepository.deleteByUserId(id);
+        userRepository.delete(user);
+        auditLogService.record("DELETE", "USER", id, user.getUsername());
     }
 
     private UserRole parseRole(String value) {

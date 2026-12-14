@@ -229,7 +229,13 @@ SHA-256 hash of a token is stored; tokens expire after `AUTH_TOKEN_TTL_HOURS`
 
 The first admin is created from `ADMIN_USERNAME` / `ADMIN_PASSWORD` at startup.
 Additional staff accounts are managed through `/api/admin/users` (ADMIN only) or
-Admin → Settings in the frontend.
+Admin → Settings in the frontend:
+
+* `GET /api/admin/users` - list staff accounts.
+* `POST /api/admin/users` - create (`username`, `password` min. 8 chars, `role`).
+* `PATCH /api/admin/users/{id}` - change `role` and/or `active`.
+* `DELETE /api/admin/users/{id}` - revoke sessions and delete the account. The
+  API refuses self-deletion and removal of the last active admin.
 
 Customer endpoints (menu, tables, placing orders, payment initiation, order
 tracking, routing and pricing previews) stay public. Admin APIs and staff

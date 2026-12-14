@@ -3,6 +3,21 @@
 Chronological log of changes to RestEaz. Timestamps are local to the development
 machine (Asia/Kolkata, UTC+05:30).
 
+## 2026-12-14 22:39 (+05:30) - Staff account deletion, auth-table migration and database verification
+
+- Added `DELETE /api/admin/users/{id}` (ADMIN only): revokes the user's tokens,
+  deletes the account, refuses self-deletion and refuses to remove the last
+  active admin. Every change is written to the audit trail.
+- Staff Users & Roles UI now has a Delete action (disabled for your own
+  account) next to Disable/Enable.
+- Added Flyway `V5__staff_authentication.sql` so `app_users` and `auth_tokens`
+  exist independently of Hibernate schema update.
+- Verified PostgreSQL: 27 tables in `restaurant_db`, including `app_users` and
+  `auth_tokens`; Flyway history shows V1-V5 all successful. The project is
+  relational only - there are no MongoDB-style collections.
+- Tests: backend **94 tests** (3 new deletion tests), frontend 7 tests,
+  typecheck/build/lint pass.
+
 ## 2026-12-14 22:26 (+05:30) - Staff authentication and role-based access control
 
 ### Backend

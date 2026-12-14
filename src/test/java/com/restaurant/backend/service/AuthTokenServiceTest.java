@@ -41,7 +41,8 @@ class AuthTokenServiceTest {
         userRepository = mock(AppUserRepository.class);
         tokenRepository = mock(AuthTokenRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
-        authTokenService = new AuthTokenService(userRepository, tokenRepository, passwordEncoder, 12);
+        authTokenService = new AuthTokenService(
+                userRepository, tokenRepository, passwordEncoder, mock(AuditLogService.class), 12);
         admin = new AppUser();
         admin.setId(1L);
         admin.setUsername("admin");
@@ -128,5 +129,42 @@ class AuthTokenServiceTest {
 
         assertThrows(IllegalStateException.class, () ->
                 authTokenService.updateUser(1L, new UpdateUserRequest("KITCHEN", true)));
+    }
+
+    @Test
+    void deletesUserAndTheirSessions() {
+        AppUser kitchen = new AppUser();
+        kitchen.setId(2L);
+        kitchen.setUsername("kitchen");
+        kitchen.setRole(UserRole.KITCHEN);
+        kitchen.setActive(true);
+        when(userRepository.findById(2L)).thenReturn(Optional.of(kitchen));
+
+        authTokenService.deleteUser(2L, "admin");
+
+        verify(tokenRepository).deleteByUserId(2L);
+        verify(userRepository).delete(kitchen);
+    }
+
+    @Test
+    void refusesToDeleteYourOwnAccount() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        assertThrows(IllegalStateException.class, () -> authTokenService.deleteUser(1L, "admin"));
+        verify(userRepository, never()).delete(any(AppUser.class));
+    }
+
+    @Test
+    void refusesToDeleteTheLastActiveAdmin() {
+        AppUser otherAdmin = new AppUser();
+        otherAdmin.setId(3L);
+        otherAdmin.setUsername("boss");
+        otherAdmin.setRole(UserRole.ADMIN);
+        otherAdmin.setActive(true);
+        when(userRepository.findById(3L)).thenReturn(Optional.of(otherAdmin));
+        when(userRepository.countByRoleAndActiveTrue(UserRole.ADMIN)).thenReturn(1L);
+
+        assertThrows(IllegalStateException.class, () -> authTokenService.deleteUser(3L, "admin"));
+        verify(userRepository, never()).delete(any(AppUser.class));
     }
 }

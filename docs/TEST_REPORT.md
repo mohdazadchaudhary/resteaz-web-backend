@@ -8,7 +8,7 @@ Node 24.15.0, Next.js 16.3.5, MapLibre GL JS 6.21.0.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend | `cd restaurant-backend; .\mvnw.cmd test` | **91 tests, 0 failures, 0 errors** |
+| Backend | `cd restaurant-backend; .\mvnw.cmd test` | **94 tests, 0 failures, 0 errors** |
 | Frontend unit | `cd resteaz-web; npm test` | **7 tests passed** (1 file) |
 | Frontend typecheck | `npx tsc --noEmit` | **Pass** |
 | Frontend production build | `npm run build` | **Pass**, 23 routes |

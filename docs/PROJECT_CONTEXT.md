@@ -41,6 +41,8 @@ the frontend reads `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_APP_URL` from
   Menu pages now run inside the admin shell.
 - Staff authentication and RBAC: bearer-token login at `/admin/login`, roles
   `ADMIN` / `MANAGER` / `KITCHEN`, protected admin APIs and staff mutations.
+  Accounts can be created, re-roled, disabled and deleted (ADMIN only, with
+  last-admin and self-deletion protection).
 - Audit log for admin mutations.
 
 ## 3. How to run
@@ -70,7 +72,7 @@ on PATH is 24, so run the packaged jar with `$env:JAVA_HOME\bin\java.exe`.
 
 | Check | Command | Last result |
 |---|---|---|
-| Backend | `cd restaurant-backend; .\mvnw.cmd test` | 91 tests, 0 failures |
+| Backend | `cd restaurant-backend; .\mvnw.cmd test` | 94 tests, 0 failures |
 | Frontend unit | `cd resteaz-web; npm test` | 7 tests pass |
 | Typecheck | `npx tsc --noEmit` | pass |
 | Build | `npm run build` | pass, 23 routes |

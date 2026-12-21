@@ -44,7 +44,7 @@ routing and order-fulfilment work below.
 | Customers | Missing | only implicit through orders |
 | Offers / discounts | Missing | none |
 | Audit logs | Missing | none |
-| Table sessions / billing | Missing | orders are per-order; no session or bill close |
+| Table sessions / billing | Working | Sessions group dine-in orders; bill request, settlement and table release implemented |
 | Realtime push | Missing | WebSocket dependency present, no endpoint; KDS/order pages poll |
 
 ## 3. Bugs, inconsistencies and broken integrations
@@ -151,7 +151,8 @@ Status updated 2026-12-07 after the overhaul.
 ### P5 – Security, sessions and realtime
 - [x] Staff authentication and role-based access control (ADMIN/MANAGER/KITCHEN).
       Customer accounts, password reset and MFA remain open.
-- [ ] Table sessions, occupancy and bill settlement.
+- [x] Table sessions, occupancy and bill settlement (settlement records payments
+      and frees the table; split bills and transfers remain open).
 - [ ] WebSocket order updates.
 - [x] Audit logging on sensitive admin mutations.
 

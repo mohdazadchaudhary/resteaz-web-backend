@@ -42,6 +42,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers("/api/auth/**").authenticated()
 
+                        // Customer action: requesting the bill from the table's QR code.
+                        .requestMatchers(HttpMethod.POST, "/api/tables/*/request-bill").permitAll()
+
                         // Admin API: sensitive modules are ADMIN-only.
                         .requestMatchers(
                                 "/api/admin/users/**",

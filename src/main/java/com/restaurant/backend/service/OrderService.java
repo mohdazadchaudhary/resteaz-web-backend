@@ -21,6 +21,7 @@ import com.restaurant.backend.entity.PaymentStatus;
 import com.restaurant.backend.entity.Restaurant;
 import com.restaurant.backend.entity.RestaurantTable;
 import com.restaurant.backend.entity.RoutePreference;
+import com.restaurant.backend.entity.TableSession;
 import com.restaurant.backend.repository.MenuItemRepository;
 import com.restaurant.backend.repository.AddOnRepository;
 import com.restaurant.backend.repository.OrderRepository;
@@ -50,6 +51,7 @@ public class OrderService {
     private final PaymentService paymentService;
     private final DeliveryPricingService deliveryPricingService;
     private final DeliveryService deliveryService;
+    private final TableSessionService tableSessionService;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -59,7 +61,8 @@ public class OrderService {
             AddOnRepository addOnRepository,
             PaymentService paymentService,
             DeliveryPricingService deliveryPricingService,
-            DeliveryService deliveryService) {
+            DeliveryService deliveryService,
+            TableSessionService tableSessionService) {
         this.orderRepository = orderRepository;
         this.tableRepository = tableRepository;
         this.restaurantRepository = restaurantRepository;
@@ -68,6 +71,7 @@ public class OrderService {
         this.paymentService = paymentService;
         this.deliveryPricingService = deliveryPricingService;
         this.deliveryService = deliveryService;
+        this.tableSessionService = tableSessionService;
     }
 
     @Transactional
@@ -91,6 +95,7 @@ public class OrderService {
         Restaurant restaurant;
         String deliveryAddress = null;
         RoutePoint deliveryDestination = null;
+        TableSession tableSession = null;
 
         if (fulfilment == OrderFulfilment.DINE_IN) {
             String qrToken = request.getQrToken() == null ? "" : request.getQrToken().trim();
@@ -112,6 +117,7 @@ public class OrderService {
             if (!Objects.equals(request.getRestaurantId(), restaurant.getId())) {
                 throw new IllegalArgumentException("Restaurant ID does not match the scanned QR code");
             }
+            tableSession = tableSessionService.getOrOpenSession(table);
         } else {
             if (request.getRestaurantId() == null) {
                 throw new IllegalArgumentException(
@@ -235,6 +241,7 @@ public class OrderService {
         order.setFulfilment(fulfilment);
         order.setRestaurant(restaurant);
         order.setTable(table);
+        order.setTableSession(tableSession);
         order.setStatus(OrderStatus.PENDING);
         order.setPaymentMethod(request.getPaymentMethod());
         order.setPaymentStatus(PaymentStatus.PENDING);
@@ -453,6 +460,8 @@ public class OrderService {
             response.setTableId(order.getTable().getId());
             response.setTableNumber(order.getTable().getTableNumber());
         }
+        response.setTableSessionId(
+                order.getTableSession() == null ? null : order.getTableSession().getId());
         response.setFulfilment(effectiveFulfilment(order).name());
         response.setStatus(order.getStatus().name());
         response.setPaymentStatus(order.getPaymentStatus().name());

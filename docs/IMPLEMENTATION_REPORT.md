@@ -101,6 +101,21 @@ end. No feature is claimed unless it works against the running application.
 - Frontend: `/admin/login`, an auth gate around the console, role-filtered
   sidebar, sign-out, and staff-user management in Settings.
 
+### 1.9 Table sessions and bill settlement
+
+- `TableSession` groups all dine-in orders at a table until the bill is
+  settled; a session opens automatically with the first dine-in order and the
+  table stays occupied while it is `OPEN` or `BILL_REQUESTED`.
+- Staff APIs (`/api/admin/table-sessions`): list/read sessions, request the
+  bill, settle, cancel. Settlement requires a payment method, records a
+  `TABLE_SETTLEMENT` payment for every unpaid order, closes the session and
+  frees the table. It is blocked while a UPI payment is pending and cancellation
+  is blocked while active orders remain.
+- Public customer APIs: `GET /api/tables/{qrToken}/session` and
+  `POST /api/tables/{qrToken}/request-bill`.
+- Frontend: admin Billing & Sessions page and a dine-in banner with the open
+  bill and a Request bill action.
+
 ## 2. Features that existed and were repaired
 
 | Existing issue | Resolution |

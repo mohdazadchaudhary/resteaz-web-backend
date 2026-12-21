@@ -32,4 +32,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.menuItem "
             + "WHERE o.table.id = :tableId ORDER BY o.createdAt DESC")
     List<Order> findByTableIdWithItems(@Param("tableId") Long tableId);
+
+    @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.items i LEFT JOIN FETCH i.menuItem "
+            + "WHERE o.tableSession.id = :sessionId ORDER BY o.createdAt")
+    List<Order> findByTableSessionIdWithItems(@Param("sessionId") Long sessionId);
 }

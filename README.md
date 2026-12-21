@@ -308,6 +308,26 @@ Payroll is idempotent per employee/month. Allowances (`PAYROLL_ALLOWANCE_PERCENT
 
 Reports return `text/csv` with a `Content-Disposition` attachment header.
 
+### Table sessions and billing
+
+A dine-in order automatically joins (or opens) the table's active session, so
+multiple customers at one table share one bill.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/tables/{qrToken}/session` | Public bill summary for the scanned table |
+| POST | `/api/tables/{qrToken}/request-bill` | Customer asks staff for the bill |
+| GET | `/api/admin/table-sessions?activeOnly=` | List sessions |
+| GET | `/api/admin/table-sessions/{id}` | Session with order lines and totals |
+| GET | `/api/admin/table-sessions/table/{tableId}/current` | Current session for a table |
+| POST | `/api/admin/table-sessions/{id}/request-bill` | Mark the bill requested |
+| POST | `/api/admin/table-sessions/{id}/settle` | Settle the bill (`paymentMethod`, optional `reference`) |
+| POST | `/api/admin/table-sessions/{id}/cancel` | Close an empty session |
+
+Settlement records a `TABLE_SETTLEMENT` payment for each unpaid order, marks
+the session `SETTLED` and frees the table. It is rejected while a UPI payment is
+pending, and a session with active orders cannot be cancelled.
+
 ### Security limitation
 
 There is no authentication or role-based access control yet; `/api/admin/**` is currently open like the rest of the API. This is tracked as a high-priority gap in `SYSTEM_AUDIT.md` and the admin Settings page.

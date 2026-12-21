@@ -3,6 +3,38 @@
 Chronological log of changes to RestEaz. Timestamps are local to the development
 machine (Asia/Kolkata, UTC+05:30).
 
+## 2026-12-21 09:51 (+05:30) - Table sessions and bill settlement
+
+### Backend
+
+- Added `TableSession` (statuses `OPEN`, `BILL_REQUESTED`, `SETTLED`,
+  `CANCELLED`) and linked dine-in orders through `orders.table_session_id`
+  (Flyway `V6__table_sessions.sql`). A session opens automatically with the
+  first dine-in order.
+- Staff APIs under `/api/admin/table-sessions`: list/read, request bill, settle,
+  cancel. Settlement records `TABLE_SETTLEMENT` payments, marks unpaid orders
+  paid, closes the session and frees the table. It is blocked while a UPI
+  payment is pending and never closes a session with active orders.
+- Public customer APIs: `GET /api/tables/{qrToken}/session` and
+  `POST /api/tables/{qrToken}/request-bill`. The staff-mutation rule initially
+  blocked the latter with 401; an explicit permit rule fixed it.
+- `OrderResponse` now includes `tableSessionId`.
+
+### Frontend
+
+- New admin **Billing & Sessions** page: live sessions, bill/paid/due totals,
+  order lines, bill request, settlement modal and session close.
+- The dine-in banner shows the open bill and a customer **Request bill** action.
+
+### Verification
+
+- Backend **102 tests** (8 new session tests); frontend 7 tests; typecheck,
+  production build (24 routes) and lint pass.
+- Browser end-to-end: dine-in order #62 opened session #1 (₹500); the customer
+  requested the bill; the admin settled it via COUNTER with reference
+  `E2E-RECEIPT-001`; the session became `SETTLED`, the order was paid through
+  `TABLE_SETTLEMENT`, and the table was freed.
+
 ## 2026-12-14 22:44 (+05:30) - Product requirements document
 
 - Added `PRD.md`: product summary, personas, prioritized functional

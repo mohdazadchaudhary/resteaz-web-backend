@@ -9,6 +9,7 @@ public class OrderResponse {
     private Long restaurantId;
     private Long tableId;
     private String tableNumber;
+    private Long tableSessionId;
     private String fulfilment;
     private String status;
     private String paymentStatus;
@@ -58,6 +59,14 @@ public class OrderResponse {
 
     public void setTableNumber(String tableNumber) {
         this.tableNumber = tableNumber;
+    }
+
+    public Long getTableSessionId() {
+        return tableSessionId;
+    }
+
+    public void setTableSessionId(Long tableSessionId) {
+        this.tableSessionId = tableSessionId;
     }
 
     public String getFulfilment() {

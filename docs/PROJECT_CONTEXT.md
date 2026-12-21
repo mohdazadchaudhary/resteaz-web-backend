@@ -35,6 +35,9 @@ the frontend reads `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_APP_URL` from
   viewport road-network API, route geometry/legs.
 - Delivery management: dispatch records, status lifecycle, pricing, MapLibre
   map in the customer delivery tab and the admin delivery board.
+- Dine-in table sessions and bill settlement: one session per table groups its
+  orders, customers can request the bill, and staff settle it (recording the
+  payment) to free the table.
 - Admin console `/admin`: Overview, Sales, Orders, Restaurants, Kitchen,
   Inventory, Suppliers/Purchases, Employees, Attendance, Payroll, Delivery,
   Customers, Payments, Reports (CSV), Settings, Audit. Existing Tables & QR and
@@ -72,24 +75,23 @@ on PATH is 24, so run the packaged jar with `$env:JAVA_HOME\bin\java.exe`.
 
 | Check | Command | Last result |
 |---|---|---|
-| Backend | `cd restaurant-backend; .\mvnw.cmd test` | 94 tests, 0 failures |
+| Backend | `cd restaurant-backend; .\mvnw.cmd test` | 102 tests, 0 failures |
 | Frontend unit | `cd resteaz-web; npm test` | 7 tests pass |
 | Typecheck | `npx tsc --noEmit` | pass |
-| Build | `npm run build` | pass, 23 routes |
+| Build | `npm run build` | pass, 24 routes |
 | Lint | `npm run lint` | 0 errors, advisory warnings only |
 
 ## 5. Known gaps / next tasks (priority order)
 
-1. **Table sessions, occupancy and bill settlement** - tables have no session
-   or checkout state yet.
-2. **Realtime push** - KDS/orders/delivery poll every 8-15 s; WebSocket
+1. **Realtime push** - KDS/orders/delivery poll every 8-15 s; WebSocket
    dependency exists but no endpoint.
-3. **Per-item KDS preparation** and priority rules.
-4. **Offers & discounts** - sidebar entry is marked "Soon"; no backend module.
-5. **OSM PBF import** (currently `.osm` XML only) and **address geocoding**
+2. **Per-item KDS preparation** and priority rules.
+3. **Offers & discounts** - sidebar entry is marked "Soon"; no backend module.
+4. **OSM PBF import** (currently `.osm` XML only) and **address geocoding**
    (see `resteaz-web/GEOCODING.md`).
-6. **PDF/Excel reports** - CSV exports exist.
-7. Pagination/saved filters for large admin lists.
+5. **PDF/Excel reports** - CSV exports exist.
+6. Pagination/saved filters for large admin lists.
+7. Bill splitting and table transfer within a session.
 8. Demo videos in MP4 (ffmpeg not installed; MKV recordings exist).
 9. Customer accounts, password reset and MFA (staff auth is implemented).
 
@@ -101,6 +103,8 @@ on PATH is 24, so run the packaged jar with `$env:JAVA_HOME\bin\java.exe`.
    inventory (create item + stock movement), suppliers (create supplier +
    purchase + payment), employees, attendance, payroll (generate + mark paid),
    delivery board, reports CSV, audit logs, staff users in Settings.
+3. Billing: place a dine-in order, request the bill from the table banner, then
+   settle it in **Admin → Billing & Sessions** and confirm the table is freed.
 3. Open `/` and test: QR table selection, dine-in order, delivery mode
    (select destination on the map, address, fee breakdown, place order),
    pickup order, UPI mock success/failure/retry, order tracking, KDS status
@@ -122,9 +126,10 @@ Known caveats while testing:
   sync after upgrading `maplibre-gl`.
 - OSM raster tiles are for development; use a compliant tile provider later.
 - The delivery address is typed by the user; there is no geocoding.
-- Demo data from the verification run exists in the dev DB: orders #41-43,
-  deliveries #6/#10, "Basmati Rice", `EMP-001`, one attendance and one payroll,
-  and the `kitchen.demo` staff account.
+- Demo data from the verification run exists in the dev DB: orders #41-43 and
+  #62, deliveries #6/#10, table session #1 (settled), "Basmati Rice",
+  `EMP-001`, one attendance and one payroll, and the `kitchen.demo` staff
+  account.
 
 ## 7. Shared artifacts
 
@@ -151,3 +156,6 @@ Known caveats while testing:
   Firebase/Supabase: no external project credentials are required, and RBAC
   must be enforced by Spring anyway. A managed identity provider can replace the
   login endpoint later without changing the authorization model.
+- Bill settlement records a `TABLE_SETTLEMENT` payment for every unpaid order in
+  the session and marks the session settled; it is blocked while a UPI payment
+  is pending.

@@ -53,4 +53,26 @@ public class PaymentService {
     public boolean isMockProvider() {
         return paymentProvider.getName().startsWith("MOCK_");
     }
+
+    /**
+     * Records a successful payment collected at the table during bill
+     * settlement and marks the order paid. Returns null when nothing was due.
+     */
+    @Transactional
+    public Payment recordSettlementPayment(Order order, PaymentMethod method, String reference) {
+        if (order.getPaymentStatus() == PaymentStatus.SUCCESS) {
+            return null;
+        }
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setAmount(order.getTotalAmount());
+        payment.setCurrency("INR");
+        payment.setMethod(method);
+        payment.setStatus(PaymentStatus.SUCCESS);
+        payment.setProvider("TABLE_SETTLEMENT");
+        payment.setProviderPaymentId(reference);
+        order.addPayment(payment);
+        order.setPaymentStatus(PaymentStatus.SUCCESS);
+        return paymentRepository.save(payment);
+    }
 }

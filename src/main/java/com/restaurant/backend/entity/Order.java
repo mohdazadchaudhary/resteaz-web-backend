@@ -22,6 +22,10 @@ public class Order {
     @JoinColumn(name = "table_id")
     private RestaurantTable table;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "table_session_id")
+    private TableSession tableSession;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrderStatus status = OrderStatus.PENDING;
@@ -98,6 +102,14 @@ public class Order {
 
     public void setTable(RestaurantTable table) {
         this.table = table;
+    }
+
+    public TableSession getTableSession() {
+        return tableSession;
+    }
+
+    public void setTableSession(TableSession tableSession) {
+        this.tableSession = tableSession;
     }
 
     public OrderStatus getStatus() {

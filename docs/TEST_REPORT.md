@@ -8,10 +8,10 @@ Node 24.15.0, Next.js 16.3.5, MapLibre GL JS 6.21.0.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend | `cd restaurant-backend; .\mvnw.cmd test` | **94 tests, 0 failures, 0 errors** |
+| Backend | `cd restaurant-backend; .\mvnw.cmd test` | **102 tests, 0 failures, 0 errors** |
 | Frontend unit | `cd resteaz-web; npm test` | **7 tests passed** (1 file) |
 | Frontend typecheck | `npx tsc --noEmit` | **Pass** |
-| Frontend production build | `npm run build` | **Pass**, 23 routes |
+| Frontend production build | `npm run build` | **Pass**, 24 routes |
 | Frontend lint | `npm run lint` | **0 errors**, 28 advisory warnings (`react-hooks/set-state-in-effect` kept as a documented warning) |
 
 Backend test groups include: menu/order/payment services, routing engine
@@ -42,6 +42,7 @@ with a real browser and the real PostgreSQL database.
 | Delivery order | Selected destination on map → backend route 498 m / 1 min → tray showed ₹20 fee → placed order | Pass - order #41 `DELIVERY`, fee ₹20, total ₹169; delivery #10 `LOCAL_GRAPH`, 498.4 m, 2 geometry points |
 | Pickup order | Placed from the pickup tab | Pass - order #42 `PICKUP`, no table, no fee, delivery lookup `404` |
 | Dine-in regression | QR table T1, placed order | Pass - order #43 `DINE_IN`, table 1 |
+| Table billing | Dine-in order #62 opened session #1 (₹500); customer requested the bill; admin settled with COUNTER `E2E-RECEIPT-001` | Pass - session `SETTLED`, order paid via `TABLE_SETTLEMENT`, table freed |
 | Customer delivery map | MapLibre OSM tiles, pickup/destination markers, route geometry, fee breakdown | Pass |
 | Customer pickup tab | Restaurant selector renders | Pass |
 | Console errors | Checked during the flows above | None in the delivery/admin flows (the MapLibre worker was fixed by serving it from `public/maplibre`) |

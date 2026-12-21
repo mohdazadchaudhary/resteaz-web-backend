@@ -99,8 +99,8 @@ Priorities: **P0** = required for a usable product, **P1** = expected for launch
 | TAB-02 | Generate, view and download a QR code | P0 | QR encodes the table's frontend URL | Shipped |
 | TAB-03 | Reactivate a table | P1 | Inactive tables can be activated again | Not implemented (API supports it, UI missing) |
 | TAB-04 | Table capacity and floor/zone | P2 | Capacity stored and shown | Not implemented |
-| TAB-05 | Table session and occupancy | P1 | A session groups orders; occupancy derives from open sessions | Not implemented |
-| TAB-06 | Bill generation and settlement | P1 | Bill totals all session orders; session closes only when settled | Not implemented |
+| TAB-05 | Table session and occupancy | P1 | A session groups orders; occupancy derives from open sessions | Shipped |
+| TAB-06 | Bill generation and settlement | P1 | Bill totals all session orders; session closes only when settled | Shipped |
 | TAB-07 | Table transfer and bill split | P2 | Staff can move a session or split a bill | Not implemented |
 
 ### 5.3 Kitchen Display System (KDS)

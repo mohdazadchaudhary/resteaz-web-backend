@@ -65,6 +65,8 @@ class OrderServiceTest {
     private DeliveryPricingService deliveryPricingService;
     @Mock
     private DeliveryService deliveryService;
+    @Mock
+    private TableSessionService tableSessionService;
 
     private OrderService orderService;
     private TableService tableService;
@@ -75,7 +77,8 @@ class OrderServiceTest {
     void setUp() {
         orderService = new OrderService(
                 orderRepository, tableRepository, restaurantRepository, menuItemRepository,
-                addOnRepository, paymentService, deliveryPricingService, deliveryService);
+                addOnRepository, paymentService, deliveryPricingService, deliveryService,
+                tableSessionService);
         tableService = new TableService(tableRepository, restaurantRepository);
 
         Restaurant restaurant = new Restaurant();
@@ -143,7 +146,8 @@ class OrderServiceTest {
                 paymentRepository, new MockRazorpayPaymentProvider("SUCCESS"));
         orderService = new OrderService(
                 orderRepository, tableRepository, restaurantRepository, menuItemRepository,
-                addOnRepository, realPaymentService, deliveryPricingService, deliveryService);
+                addOnRepository, realPaymentService, deliveryPricingService, deliveryService,
+                tableSessionService);
         AtomicReference<Order> storedOrder = new AtomicReference<>();
 
         when(tableRepository.findByQrToken("table-qr-token")).thenReturn(Optional.of(table));

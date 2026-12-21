@@ -52,6 +52,7 @@ public class OrderService {
     private final DeliveryPricingService deliveryPricingService;
     private final DeliveryService deliveryService;
     private final TableSessionService tableSessionService;
+    private final OrderEventService orderEventService;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -62,7 +63,8 @@ public class OrderService {
             PaymentService paymentService,
             DeliveryPricingService deliveryPricingService,
             DeliveryService deliveryService,
-            TableSessionService tableSessionService) {
+            TableSessionService tableSessionService,
+            OrderEventService orderEventService) {
         this.orderRepository = orderRepository;
         this.tableRepository = tableRepository;
         this.restaurantRepository = restaurantRepository;
@@ -72,6 +74,7 @@ public class OrderService {
         this.deliveryPricingService = deliveryPricingService;
         this.deliveryService = deliveryService;
         this.tableSessionService = tableSessionService;
+        this.orderEventService = orderEventService;
     }
 
     @Transactional
@@ -272,6 +275,7 @@ public class OrderService {
                     deliveryDestination.latitude(), deliveryDestination.longitude(),
                     RoutePreference.FASTEST_TIME, null, null));
         }
+        orderEventService.orderCreated(savedOrder);
         return mapToResponse(savedOrder);
     }
 
@@ -289,7 +293,9 @@ public class OrderService {
             throw new IllegalArgumentException("Demo payment outcomes are only supported by the mock provider");
         }
         paymentService.createPayment(order, PaymentMethod.UPI, demoOutcome);
-        return mapToResponse(orderRepository.save(order));
+        Order saved = orderRepository.save(order);
+        orderEventService.orderUpdated(saved);
+        return mapToResponse(saved);
     }
 
     @Transactional
@@ -427,7 +433,9 @@ public class OrderService {
                     "Order status cannot transition from " + order.getStatus() + " to " + nextStatus);
         }
         order.setStatus(nextStatus);
-        return mapToResponse(orderRepository.save(order));
+        Order saved = orderRepository.save(order);
+        orderEventService.orderUpdated(saved);
+        return mapToResponse(saved);
     }
 
     @Transactional

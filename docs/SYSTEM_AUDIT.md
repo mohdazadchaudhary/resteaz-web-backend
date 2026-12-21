@@ -45,7 +45,7 @@ routing and order-fulfilment work below.
 | Offers / discounts | Missing | none |
 | Audit logs | Missing | none |
 | Table sessions / billing | Working | Sessions group dine-in orders; bill request, settlement and table release implemented |
-| Realtime push | Missing | WebSocket dependency present, no endpoint; KDS/order pages poll |
+| Realtime push | Working (staff) | WebSocket `/ws/orders` pushes order events to the KDS; customer tracking and delivery views still poll |
 
 ## 3. Bugs, inconsistencies and broken integrations
 
@@ -146,14 +146,14 @@ Status updated 2026-12-07 after the overhaul.
 ### P4 – Delivery and kitchen operations
 - [x] Admin delivery board with MapLibre route view and status controls.
 - [x] Standalone kitchen display with timer and overdue indicators.
-- [ ] Optional WebSocket push updates (views still poll).
+- [x] Optional WebSocket push updates (staff order events; customer tracking and delivery views still poll).
 
 ### P5 – Security, sessions and realtime
 - [x] Staff authentication and role-based access control (ADMIN/MANAGER/KITCHEN).
       Customer accounts, password reset and MFA remain open.
 - [x] Table sessions, occupancy and bill settlement (settlement records payments
       and frees the table; split bills and transfers remain open).
-- [ ] WebSocket order updates.
+- [x] WebSocket order updates (staff KDS; extend to customer tracking next).
 - [x] Audit logging on sensitive admin mutations.
 
 ### P6 – QA and demonstration

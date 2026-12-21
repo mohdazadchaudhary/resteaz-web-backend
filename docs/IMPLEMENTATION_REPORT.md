@@ -116,6 +116,18 @@ end. No feature is claimed unless it works against the running application.
 - Frontend: admin Billing & Sessions page and a dine-in banner with the open
   bill and a Request bill action.
 
+### 1.10 Realtime order updates
+
+- Raw WebSocket `/ws/orders` (Spring WebSocket) authenticated during the
+  handshake with a staff bearer token in the `token` query parameter.
+- `OrderEventService` broadcasts compact `ORDER_CREATED` / `ORDER_UPDATED`
+  events on order creation, status changes and payment updates; the payload has
+  no customer free text.
+- Frontend `useOrderEvents` hook (exponential-backoff reconnect) refreshes the
+  admin Kitchen Display and the in-page KDS instantly; 20 s polling remains a
+  fallback.
+- Verified live: a new order appeared in 269 ms while the poll interval is 20 s.
+
 ## 2. Features that existed and were repaired
 
 | Existing issue | Resolution |

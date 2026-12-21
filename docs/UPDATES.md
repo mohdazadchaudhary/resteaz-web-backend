@@ -3,6 +3,33 @@
 Chronological log of changes to RestEaz. Timestamps are local to the development
 machine (Asia/Kolkata, UTC+05:30).
 
+## 2026-12-21 10:41 (+05:30) - Realtime order events over WebSockets
+
+### Backend
+
+- Added a raw WebSocket endpoint `/ws/orders` (Spring WebSocket) with a
+  handshake interceptor that requires a valid staff bearer token in the `token`
+  query parameter.
+- `OrderEventService` broadcasts compact JSON events (`ORDER_CREATED`,
+  `ORDER_UPDATED`) on order creation, status changes and payment updates. The
+  payload contains no customer free text.
+- `OrderWebSocketHandler` tracks sessions, removes dead connections and
+  serializes sends per session.
+
+### Frontend
+
+- `useOrderEvents` hook with exponential-backoff reconnection, enabled only for
+  signed-in staff.
+- The admin Kitchen Display and the in-page KDS refresh immediately on events;
+  20 s polling remains as a fallback. `lib/realtime.ts` builds the socket URL
+  (http→ws, https→wss, encoded token) and is unit tested.
+
+### Verification
+
+- Backend **103 tests**, frontend **10 tests**; typecheck, build and lint pass.
+- Browser end-to-end: with the kitchen board open, a newly created order
+  appeared in **269 ms** while the polling fallback interval is 20 s.
+
 ## 2026-12-21 09:51 (+05:30) - Table sessions and bill settlement
 
 ### Backend

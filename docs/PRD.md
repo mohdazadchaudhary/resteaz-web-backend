@@ -113,7 +113,7 @@ Priorities: **P0** = required for a usable product, **P1** = expected for launch
 | KDS-04 | Preparation timer and overdue highlighting | P1 | Age increases live; overdue tickets are marked | Shipped (standalone admin KDS) |
 | KDS-05 | Accept / start / ready / complete actions | P0 | Buttons respect legal transitions | Shipped |
 | KDS-6 | Per-item prepared state | P2 | Individual items can be marked done | Not implemented |
-| KDS-07 | Push updates instead of polling | P1 | New tickets appear without refresh | Not implemented (8 s polling) |
+| KDS-07 | Push updates instead of polling | P1 | New tickets appear without refresh | Shipped (WebSocket `/ws/orders`; polling fallback) |
 | KDS-08 | Cancelled order handling | P0 | Cancelled tickets leave the active board | Shipped |
 | KDS-09 | Priority ordering | P2 | Staff can pin or prioritize a ticket | Not implemented |
 

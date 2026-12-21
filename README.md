@@ -328,6 +328,20 @@ Settlement records a `TABLE_SETTLEMENT` payment for each unpaid order, marks
 the session `SETTLED` and frees the table. It is rejected while a UPI payment is
 pending, and a session with active orders cannot be cancelled.
 
+### Realtime order events
+
+Staff clients subscribe to `ws://localhost:8080/ws/orders?token=<bearer token>`.
+The handshake is rejected without a valid token. Messages are JSON:
+
+```json
+{"type":"ORDER_UPDATED","orderId":65,"restaurantId":1,"status":"READY",
+ "paymentStatus":"SUCCESS","fulfilment":"DINE_IN","occurredAt":"2026-12-21T10:40:00"}
+```
+
+`type` is `ORDER_CREATED` or `ORDER_UPDATED`. Clients refetch order data on
+receipt; the payload intentionally contains no customer text. Polling the REST
+API remains a valid fallback.
+
 ### Security limitation
 
 There is no authentication or role-based access control yet; `/api/admin/**` is currently open like the rest of the API. This is tracked as a high-priority gap in `SYSTEM_AUDIT.md` and the admin Settings page.

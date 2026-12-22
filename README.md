@@ -363,6 +363,19 @@ the offer must be active and in date, under its usage limit, above the minimum
 order, and valid for the order fulfilment; percentage discounts respect the
 maximum cap and free-delivery offers require a delivery fee.
 
+### Geocoding
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/geocoding/search?query=&limit=` | Forward geocode an address (limit 1-10, default 5) |
+| GET | `/api/geocoding/reverse?latitude=&longitude=` | Reverse geocode a coordinate |
+
+The provider is pluggable (`app.geocoding.provider`, Nominatim by default) and
+configured with `GEOCODING_BASE_URL` and `GEOCODING_USER_AGENT`. Respect the
+provider's usage policy; self-host or use a commercial provider in production.
+Set `GEOCODING_ENABLED=false` to disable it - the delivery UI then falls back to
+map selection.
+
 ### Realtime order events
 
 Staff clients subscribe to `ws://localhost:8080/ws/orders?token=<bearer token>`.

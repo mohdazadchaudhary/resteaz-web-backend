@@ -131,7 +131,7 @@ Priorities: **P0** = required for a usable product, **P1** = expected for launch
 | DEL-08 | Customer delivery tracking page | P1 | Customer sees status, courier and ETA | Partial (admin board) |
 | DEL-09 | Interactive map with destination selection | P0 | Click sets coordinates; address is typed | Shipped |
 | DEL-10 | Import OSM PBF | P2 | PBF files accepted directly | Not implemented (XML only) |
-| DEL-11 | Geocoding of addresses | P2 | Address search returns coordinates | Not implemented (see `GEOCODING.md`) |
+| DEL-11 | Geocoding of addresses | P2 | Address search returns coordinates | Shipped (Nominatim, configurable) |
 
 ### 5.5 Admin console and analytics
 

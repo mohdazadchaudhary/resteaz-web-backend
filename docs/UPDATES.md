@@ -3,6 +3,17 @@
 Chronological log of changes to RestEaz. Timestamps are local to the development
 machine (Asia/Kolkata, UTC+05:30).
 
+## 2026-12-22 20:45 (+05:30) - Table reactivation and delivery tracking
+
+- Admin Tables can now reactivate an inactive table (previously deactivation was
+  the only action).
+- The customer order tracking page shows a delivery card for `DELIVERY` orders:
+  status, destination address, courier name/phone, ETA, distance and
+  dispatch/delivery timestamps. It refreshes with the existing 5 s polling.
+- Frontend only: 13 tests, typecheck, production build and lint pass.
+- OSM PBF import was attempted first but the Osmosis dependency/API did not fit
+  the time box; it stays the next queued backend task.
+
 ## 2026-12-22 20:40 (+05:30) - Address geocoding for delivery
 
 ### Backend

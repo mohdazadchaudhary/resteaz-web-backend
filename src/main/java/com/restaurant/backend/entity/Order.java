@@ -56,6 +56,13 @@ public class Order {
     @Column(precision = 10, scale = 2)
     private BigDecimal deliveryFee;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "applied_offer_id")
+    private Offer appliedOffer;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal discountAmount;
+
     @Column(length = 120)
     private String customerName;
 
@@ -186,6 +193,22 @@ public class Order {
 
     public void setDeliveryFee(BigDecimal deliveryFee) {
         this.deliveryFee = deliveryFee;
+    }
+
+    public Offer getAppliedOffer() {
+        return appliedOffer;
+    }
+
+    public void setAppliedOffer(Offer appliedOffer) {
+        this.appliedOffer = appliedOffer;
+    }
+
+    public BigDecimal getDiscountAmount() {
+        return discountAmount;
+    }
+
+    public void setDiscountAmount(BigDecimal discountAmount) {
+        this.discountAmount = discountAmount;
     }
 
     public String getCustomerName() {

@@ -139,6 +139,19 @@ end. No feature is claimed unless it works against the running application.
 - Kitchen board shows per-item actions, a priority flag and priority/age
   sorting (`lib/kitchen.ts`, unit tested).
 
+### 1.12 Offers and discounts
+
+- `Offer` entity (`PERCENTAGE`, `FLAT_AMOUNT`, `FREE_DELIVERY`) with minimum
+  order, maximum discount cap, validity window, usage limit, applicable
+  fulfilment and redemption counter (Flyway `V8`).
+- Admin CRUD `/api/admin/offers` and public checkout preview
+  `POST /api/offers/validate`.
+- Checkout applies the offer server-side and stores `appliedOffer` /
+  `discountAmount` on the order; the total cannot go negative and a successful
+  order increments the redemption counter exactly once.
+- Admin Offers page plus an offer-code field in the customer tray with live
+  validation and a discount line.
+
 ## 2. Features that existed and were repaired
 
 | Existing issue | Resolution |

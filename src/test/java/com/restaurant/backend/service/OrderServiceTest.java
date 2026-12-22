@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -69,6 +70,8 @@ class OrderServiceTest {
     private TableSessionService tableSessionService;
     @Mock
     private OrderEventService orderEventService;
+    @Mock
+    private OfferService offerService;
 
     private OrderService orderService;
     private TableService tableService;
@@ -80,7 +83,7 @@ class OrderServiceTest {
         orderService = new OrderService(
                 orderRepository, tableRepository, restaurantRepository, menuItemRepository,
                 addOnRepository, paymentService, deliveryPricingService, deliveryService,
-                tableSessionService, orderEventService);
+                tableSessionService, orderEventService, offerService);
         tableService = new TableService(tableRepository, restaurantRepository);
 
         Restaurant restaurant = new Restaurant();
@@ -149,7 +152,7 @@ class OrderServiceTest {
         orderService = new OrderService(
                 orderRepository, tableRepository, restaurantRepository, menuItemRepository,
                 addOnRepository, realPaymentService, deliveryPricingService, deliveryService,
-                tableSessionService, orderEventService);
+                tableSessionService, orderEventService, offerService);
         AtomicReference<Order> storedOrder = new AtomicReference<>();
 
         when(tableRepository.findByQrToken("table-qr-token")).thenReturn(Optional.of(table));
@@ -441,6 +444,33 @@ class OrderServiceTest {
         OrderResponse response = orderService.updatePriority(99L, "urgent");
 
         assertEquals("URGENT", response.getPriority());
+    }
+
+    @Test
+    void appliesOfferDiscountToTheOrderTotal() {
+        when(tableRepository.findByQrToken("table-qr-token")).thenReturn(Optional.of(table));
+        when(orderRepository.findByIdempotencyKey("checkout-offer")).thenReturn(Optional.empty());
+        when(menuItemRepository.findById(21L)).thenReturn(Optional.of(menuItem));
+        com.restaurant.backend.entity.Offer offer = new com.restaurant.backend.entity.Offer();
+        offer.setId(5L);
+        offer.setCode("SAVE10");
+        offer.setName("Save 10");
+        when(offerService.calculate(eq("save10"), any(), any(), eq(OrderFulfilment.DINE_IN)))
+                .thenReturn(new OfferService.DiscountCalculation(offer, new BigDecimal("2.50")));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order order = invocation.getArgument(0);
+            order.setId(104L);
+            return order;
+        });
+
+        OrderRequest request = request("table-qr-token", "checkout-offer", 2);
+        request.setOfferCode("save10");
+        OrderResponse response = orderService.createOrder(request);
+
+        assertEquals(new BigDecimal("22.50"), response.getTotalAmount());
+        assertEquals("SAVE10", response.getOfferCode());
+        assertEquals(new BigDecimal("2.50"), response.getDiscountAmount());
+        verify(offerService).markUsed(offer);
     }
 
     private DeliveryPricingService.PricingQuote quote(String finalFee) {

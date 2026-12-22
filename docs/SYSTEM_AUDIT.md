@@ -42,7 +42,7 @@ routing and order-fulfilment work below.
 | Suppliers / purchases | Missing | no entities, APIs or UI |
 | Employees / attendance / payroll | Missing | no entities, APIs or UI |
 | Customers | Missing | only implicit through orders |
-| Offers / discounts | Missing | none |
+| Offers / discounts | Working | Offer codes with caps, limits, validity and fulfilment targeting; applied at checkout |
 | Audit logs | Missing | none |
 | Table sessions / billing | Working | Sessions group dine-in orders; bill request, settlement and table release implemented |
 | Realtime push | Working (staff) | WebSocket `/ws/orders` pushes order events to the KDS; customer tracking and delivery views still poll |

@@ -3,6 +3,35 @@
 Chronological log of changes to RestEaz. Timestamps are local to the development
 machine (Asia/Kolkata, UTC+05:30).
 
+## 2026-12-22 20:28 (+05:30) - Offers and discounts
+
+### Backend
+
+- Added `Offer` (`PERCENTAGE`, `FLAT_AMOUNT`, `FREE_DELIVERY`) with minimum
+  order, maximum discount cap, validity window, usage limit, applicable
+  fulfilment and a redemption counter (Flyway `V8__offers.sql`).
+- Admin CRUD at `/api/admin/offers`; public preview at
+  `POST /api/offers/validate`.
+- Checkout applies the offer server-side: the discount hits the food subtotal
+  (or the delivery fee for free delivery) and is capped so the total never goes
+  negative. Redemptions increment once per created order; idempotent retries do
+  not double count.
+- Order responses expose `offerCode`, `offerName` and `discountAmount`.
+
+### Frontend
+
+- Admin **Offers & Discounts** page (create/edit/activate/delete, limits and
+  validity) - the last "Soon" module is now live.
+- Checkout has an offer-code field with live validation, a discount row and the
+  discounted total; the code is sent with the order.
+
+### Verification
+
+- Backend **115 tests**, frontend **13 tests**; typecheck, production build
+  (25 routes) and lint pass.
+- Offer rules are covered by unit and Spring-context tests; the offer UI was
+  not exercised in a browser E2E run in this session.
+
 ## 2026-12-22 20:02 (+05:30) - Per-item kitchen preparation and order priority
 
 ### Backend

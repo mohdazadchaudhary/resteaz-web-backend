@@ -8,10 +8,10 @@ Node 24.15.0, Next.js 16.3.5, MapLibre GL JS 6.21.0.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend | `cd restaurant-backend; .\mvnw.cmd test` | **106 tests, 0 failures, 0 errors** |
+| Backend | `cd restaurant-backend; .\mvnw.cmd test` | **115 tests, 0 failures, 0 errors** |
 | Frontend unit | `cd resteaz-web; npm test` | **13 tests passed** (3 files) |
 | Frontend typecheck | `npx tsc --noEmit` | **Pass** |
-| Frontend production build | `npm run build` | **Pass**, 24 routes |
+| Frontend production build | `npm run build` | **Pass**, 25 routes |
 | Frontend lint | `npm run lint` | **0 errors**, 28 advisory warnings (`react-hooks/set-state-in-effect` kept as a documented warning) |
 
 Backend test groups include: menu/order/payment services, routing engine
@@ -60,6 +60,9 @@ attendance record and one payroll record. They are clearly test/demo records.
 - No component-level React tests (Vitest covers pure helpers).
 - No authentication tests because authentication is not implemented.
 - No load/performance test for very large OSM imports.
+- The offers UI (admin Offers page and checkout code field) was not exercised in
+  a browser E2E run; the offer rules are covered by backend unit and context
+  tests.
 
 ## 4. Demo recordings
 

@@ -10,6 +10,7 @@ import com.restaurant.backend.dto.OrderResponse;
 import com.restaurant.backend.dto.PaymentResponse;
 import com.restaurant.backend.entity.MenuItem;
 import com.restaurant.backend.entity.AddOn;
+import com.restaurant.backend.entity.Offer;
 import com.restaurant.backend.entity.Order;
 import com.restaurant.backend.entity.OrderFulfilment;
 import com.restaurant.backend.entity.OrderItem;
@@ -56,6 +57,7 @@ public class OrderService {
     private final DeliveryService deliveryService;
     private final TableSessionService tableSessionService;
     private final OrderEventService orderEventService;
+    private final OfferService offerService;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -67,7 +69,8 @@ public class OrderService {
             DeliveryPricingService deliveryPricingService,
             DeliveryService deliveryService,
             TableSessionService tableSessionService,
-            OrderEventService orderEventService) {
+            OrderEventService orderEventService,
+            OfferService offerService) {
         this.orderRepository = orderRepository;
         this.tableRepository = tableRepository;
         this.restaurantRepository = restaurantRepository;
@@ -78,6 +81,7 @@ public class OrderService {
         this.deliveryService = deliveryService;
         this.tableSessionService = tableSessionService;
         this.orderEventService = orderEventService;
+        this.offerService = offerService;
     }
 
     @Transactional
@@ -242,6 +246,16 @@ public class OrderService {
             deliveryFee = quote.finalFee();
         }
 
+        Offer appliedOffer = null;
+        BigDecimal discountAmount = BigDecimal.ZERO;
+        String offerCode = trimToNull(request.getOfferCode());
+        if (offerCode != null) {
+            OfferService.DiscountCalculation calculation = offerService.calculate(
+                    offerCode, totalAmount, deliveryFee, fulfilment);
+            appliedOffer = calculation.offer();
+            discountAmount = calculation.discount();
+        }
+
         // Create order
         Order order = new Order();
         order.setFulfilment(fulfilment);
@@ -260,7 +274,10 @@ public class OrderService {
             order.setDeliveryLongitude(deliveryDestination.longitude());
         }
         order.setDeliveryFee(fulfilment == OrderFulfilment.DELIVERY ? deliveryFee : null);
-        order.setTotalAmount(totalAmount.add(deliveryFee));
+        order.setAppliedOffer(appliedOffer);
+        order.setDiscountAmount(discountAmount);
+        order.setTotalAmount(totalAmount.add(deliveryFee).subtract(discountAmount)
+                .max(BigDecimal.ZERO));
         order.setItems(orderItems);
 
         // Set order reference in order items
@@ -277,6 +294,9 @@ public class OrderService {
                     savedOrder.getId(), null, deliveryAddress,
                     deliveryDestination.latitude(), deliveryDestination.longitude(),
                     RoutePreference.FASTEST_TIME, null, null));
+        }
+        if (appliedOffer != null) {
+            offerService.markUsed(appliedOffer);
         }
         orderEventService.orderCreated(savedOrder);
         return mapToResponse(savedOrder);
@@ -360,6 +380,15 @@ public class OrderService {
             return false;
         }
         if (existingOrder.getPaymentMethod() != request.getPaymentMethod()) {
+            return false;
+        }
+        String requestedOffer = request.getOfferCode() == null || request.getOfferCode().isBlank()
+                ? null
+                : request.getOfferCode().trim().toUpperCase(java.util.Locale.ROOT);
+        String existingOffer = existingOrder.getAppliedOffer() == null
+                ? null
+                : existingOrder.getAppliedOffer().getCode();
+        if (!Objects.equals(requestedOffer, existingOffer)) {
             return false;
         }
         if (table == null) {
@@ -548,6 +577,11 @@ public class OrderService {
         response.setDeliveryLatitude(order.getDeliveryLatitude());
         response.setDeliveryLongitude(order.getDeliveryLongitude());
         response.setDeliveryFee(order.getDeliveryFee());
+        response.setOfferCode(order.getAppliedOffer() == null ? null : order.getAppliedOffer().getCode());
+        response.setOfferName(order.getAppliedOffer() == null ? null : order.getAppliedOffer().getName());
+        response.setDiscountAmount(order.getDiscountAmount() == null
+                ? BigDecimal.ZERO
+                : order.getDiscountAmount());
         response.setTotalAmount(order.getTotalAmount());
         response.setCreatedAt(order.getCreatedAt());
         response.setUpdatedAt(order.getUpdatedAt());

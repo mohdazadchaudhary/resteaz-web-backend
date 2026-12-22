@@ -77,7 +77,7 @@ on PATH is 24, so run the packaged jar with `$env:JAVA_HOME\bin\java.exe`.
 
 | Check | Command | Last result |
 |---|---|---|
-| Backend | `cd restaurant-backend; .\mvnw.cmd test` | 106 tests, 0 failures |
+| Backend | `cd restaurant-backend; .\mvnw.cmd test` | 115 tests, 0 failures |
 | Frontend unit | `cd resteaz-web; npm test` | 13 tests pass |
 | Typecheck | `npx tsc --noEmit` | pass |
 | Build | `npm run build` | pass, 24 routes |
@@ -85,15 +85,14 @@ on PATH is 24, so run the packaged jar with `$env:JAVA_HOME\bin\java.exe`.
 
 ## 5. Known gaps / next tasks (priority order)
 
-1. **Offers & discounts** - sidebar entry is marked "Soon"; no backend module.
-2. **OSM PBF import** (currently `.osm` XML only) and **address geocoding**
+1. **OSM PBF import** (currently `.osm` XML only) and **address geocoding**
    (see `resteaz-web/GEOCODING.md`).
-3. **PDF/Excel reports** - CSV exports exist.
-4. Pagination/saved filters for large admin lists.
-5. Bill splitting and table transfer within a session.
-6. Demo videos in MP4 (ffmpeg not installed; MKV recordings exist).
-7. Customer accounts, password reset and MFA (staff auth is implemented).
-8. Customer delivery tracking push (staff KDS is realtime; tracking polls).
+2. **PDF/Excel reports** - CSV exports exist.
+3. Pagination/saved filters for large admin lists.
+4. Bill splitting and table transfer within a session.
+5. Demo videos in MP4 (ffmpeg not installed; MKV recordings exist).
+6. Customer accounts, password reset and MFA (staff auth is implemented).
+7. Customer delivery tracking push (staff KDS is realtime; tracking polls).
 
 ## 6. Tomorrow's test plan
 

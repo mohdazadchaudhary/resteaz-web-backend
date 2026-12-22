@@ -146,7 +146,7 @@ Priorities: **P0** = required for a usable product, **P1** = expected for launch
 | ADM-07 | Restaurant/branch management | P1 | Create/edit details and pickup coordinates | Shipped |
 | ADM-08 | Customers derived from orders | P1 | Name, phone, orders, lifetime spend | Shipped (no customer accounts) |
 | ADM-09 | Payments/transactions list | P0 | Status, method, provider, amount; never secrets | Shipped |
-| ADM-10 | Offers and discounts | P2 | Create/apply/expire offers | Not implemented |
+| ADM-10 | Offers and discounts | P2 | Create/apply/expire offers | Shipped |
 | ADM-11 | Pagination and saved filters | P2 | Large lists remain responsive | Not implemented |
 
 ### 5.6 Inventory, suppliers and purchasing

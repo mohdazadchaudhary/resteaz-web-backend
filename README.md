@@ -341,6 +341,28 @@ Settlement records a `TABLE_SETTLEMENT` payment for each unpaid order, marks
 the session `SETTLED` and frees the table. It is rejected while a UPI payment is
 pending, and a session with active orders cannot be cancelled.
 
+### Offers and discounts
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET/POST | `/api/admin/offers` | List/create offers |
+| GET/PUT/DELETE | `/api/admin/offers/{id}` | Read/update/delete (delete only without redemptions) |
+| PATCH | `/api/admin/offers/{id}/status` | Activate/deactivate |
+| POST | `/api/offers/validate` | Public checkout preview |
+
+Validation request:
+
+```json
+{"code":"WELCOME10","orderSubtotal":500,"deliveryFee":0,"fulfilment":"DINE_IN"}
+```
+
+The response reports `valid`, the offer name/type, the computed
+`discountAmount` and a human-readable `message`. Order creation accepts
+`offerCode` and returns `offerCode`, `offerName` and `discountAmount`. Rules:
+the offer must be active and in date, under its usage limit, above the minimum
+order, and valid for the order fulfilment; percentage discounts respect the
+maximum cap and free-delivery offers require a delivery fee.
+
 ### Realtime order events
 
 Staff clients subscribe to `ws://localhost:8080/ws/orders?token=<bearer token>`.

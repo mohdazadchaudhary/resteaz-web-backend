@@ -17,6 +17,7 @@ public class OrderRequest {
     private String deliveryAddress;
     private Double deliveryLatitude;
     private Double deliveryLongitude;
+    private String offerCode;
     private List<OrderItemRequest> items;
 
     public OrderRequest() {
@@ -108,6 +109,14 @@ public class OrderRequest {
 
     public void setDeliveryLongitude(Double deliveryLongitude) {
         this.deliveryLongitude = deliveryLongitude;
+    }
+
+    public String getOfferCode() {
+        return offerCode;
+    }
+
+    public void setOfferCode(String offerCode) {
+        this.offerCode = offerCode;
     }
 
     public List<OrderItemRequest> getItems() {

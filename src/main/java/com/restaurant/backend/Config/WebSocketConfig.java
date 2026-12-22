@@ -23,11 +23,14 @@ import java.util.Map;
 public class WebSocketConfig implements WebSocketConfigurer {
 
     private final OrderWebSocketHandler orderWebSocketHandler;
+    private final DeliveryWebSocketHandler deliveryWebSocketHandler;
     private final AuthTokenService authTokenService;
 
     public WebSocketConfig(OrderWebSocketHandler orderWebSocketHandler,
+                           DeliveryWebSocketHandler deliveryWebSocketHandler,
                            AuthTokenService authTokenService) {
         this.orderWebSocketHandler = orderWebSocketHandler;
+        this.deliveryWebSocketHandler = deliveryWebSocketHandler;
         this.authTokenService = authTokenService;
     }
 
@@ -36,6 +39,37 @@ public class WebSocketConfig implements WebSocketConfigurer {
         registry.addHandler(orderWebSocketHandler, "/ws/orders")
                 .addInterceptors(new TokenHandshakeInterceptor(authTokenService))
                 .setAllowedOriginPatterns("*");
+        registry.addHandler(deliveryWebSocketHandler, "/ws/deliveries")
+                .addInterceptors(new OrderIdHandshakeInterceptor())
+                .setAllowedOriginPatterns("*");
+    }
+
+    /**
+     * Customer tracking is keyed by order id, matching the public REST tracking
+     * endpoint (which is also unauthenticated by design).
+     */
+    private static final class OrderIdHandshakeInterceptor implements HandshakeInterceptor {
+
+        @Override
+        public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                                       WebSocketHandler wsHandler, Map<String, Object> attributes) {
+            if (!(request instanceof ServletServerHttpRequest servletRequest)) {
+                return false;
+            }
+            String orderId = servletRequest.getServletRequest().getParameter("orderId");
+            try {
+                attributes.put("orderId", Long.parseLong(orderId));
+                return true;
+            } catch (NumberFormatException exception) {
+                return false;
+            }
+        }
+
+        @Override
+        public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                                   WebSocketHandler wsHandler, Exception exception) {
+            // no-op
+        }
     }
 
     private static final class TokenHandshakeInterceptor implements HandshakeInterceptor {

@@ -133,35 +133,106 @@ public class TableSessionService {
         if (!session.getStatus().isActive()) {
             throw new IllegalStateException("Session is already " + session.getStatus());
         }
-        PaymentMethod method = parsePaymentMethod(request == null ? null : request.paymentMethod());
-        String reference = request == null ? null : trimToNull(request.reference());
-
         List<Order> activeOrders = activeOrders(sessionId);
         if (activeOrders.isEmpty()) {
             throw new IllegalStateException("The table has no active orders to settle");
         }
-        for (Order order : activeOrders) {
+        return settleOrders(sessionId,
+                activeOrders.stream().map(Order::getId).toList(), request);
+    }
+
+    /**
+     * Settles a subset of the session's orders (bill splitting). The session
+     * closes only when every active order is paid.
+     */
+    @Transactional
+    public SessionResponse settleOrders(Long sessionId, List<Long> orderIds, SettleRequest request) {
+        TableSession session = findSession(sessionId);
+        if (!session.getStatus().isActive()) {
+            throw new IllegalStateException("Session is already " + session.getStatus());
+        }
+        if (orderIds == null || orderIds.isEmpty()) {
+            throw new IllegalArgumentException("Select at least one order to settle");
+        }
+        PaymentMethod method = parsePaymentMethod(request == null ? null : request.paymentMethod());
+        String reference = request == null ? null : trimToNull(request.reference());
+        List<Order> activeOrders = activeOrders(sessionId);
+        List<Order> selected = activeOrders.stream()
+                .filter(order -> orderIds.contains(order.getId()))
+                .toList();
+        if (selected.size() != orderIds.stream().distinct().count()) {
+            throw new IllegalArgumentException(
+                    "Some selected orders do not belong to this table session");
+        }
+        List<Order> unpaidSelected = selected.stream()
+                .filter(order -> order.getPaymentStatus() != PaymentStatus.SUCCESS)
+                .toList();
+        if (unpaidSelected.isEmpty()) {
+            throw new IllegalStateException("The selected orders are already paid");
+        }
+        for (Order order : unpaidSelected) {
             if (order.getPaymentMethod() == PaymentMethod.UPI
                     && order.getPaymentStatus() == PaymentStatus.PENDING) {
                 throw new IllegalStateException(
                         "UPI payment is still pending for order #" + order.getId());
             }
         }
-        for (Order order : activeOrders) {
-            if (order.getPaymentStatus() != PaymentStatus.SUCCESS) {
-                paymentService.recordSettlementPayment(order, method, reference);
-            }
+        for (Order order : unpaidSelected) {
+            paymentService.recordSettlementPayment(order, method, reference);
         }
 
-        BigDecimal billTotal = billTotal(activeOrders);
-        session.setStatus(TableSessionStatus.SETTLED);
-        session.setClosedAt(LocalDateTime.now());
-        session.setSettlementMethod(method);
-        session.setSettledAmount(billTotal);
-        session.setSettlementReference(reference);
+        boolean allPaid = activeOrders.stream()
+                .allMatch(order -> order.getPaymentStatus() == PaymentStatus.SUCCESS);
+        if (allPaid) {
+            session.setStatus(TableSessionStatus.SETTLED);
+            session.setClosedAt(LocalDateTime.now());
+            session.setSettlementMethod(method);
+            session.setSettledAmount(billTotal(activeOrders));
+            session.setSettlementReference(reference);
+        }
         TableSession saved = sessionRepository.save(session);
-        auditLogService.record("SETTLE", "TABLE_SESSION", saved.getId(),
-                "Table " + saved.getTable().getTableNumber() + " amount " + billTotal + " via " + method);
+        auditLogService.record(allPaid ? "SETTLE" : "SETTLE_PARTIAL", "TABLE_SESSION",
+                saved.getId(), "Table " + saved.getTable().getTableNumber()
+                        + " orders " + unpaidSelected.size() + " via " + method);
+        return mapSession(saved);
+    }
+
+    /**
+     * Moves an active session (and all its orders) to another free table.
+     */
+    @Transactional
+    public SessionResponse transfer(Long sessionId, Long targetTableId) {
+        TableSession session = findSession(sessionId);
+        if (!session.getStatus().isActive()) {
+            throw new IllegalStateException("Only active sessions can be transferred");
+        }
+        if (targetTableId == null) {
+            throw new IllegalArgumentException("Target table ID is required");
+        }
+        RestaurantTable target = tableRepository.findById(targetTableId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Table not found with id: " + targetTableId));
+        if (!target.isActive()) {
+            throw new IllegalArgumentException("Target table is not active");
+        }
+        if (target.getId().equals(session.getTable().getId())) {
+            throw new IllegalArgumentException("The session is already on this table");
+        }
+        sessionRepository.findFirstByTableIdAndStatusInOrderByOpenedAtDesc(
+                        target.getId(), ACTIVE_STATUSES)
+                .ifPresent(existing -> {
+                    throw new IllegalStateException("Target table already has an active session");
+                });
+
+        List<Order> orders = orderRepository.findByTableSessionIdWithItems(sessionId);
+        for (Order order : orders) {
+            order.setTable(target);
+        }
+        orderRepository.saveAll(orders);
+        session.setTable(target);
+        TableSession saved = sessionRepository.save(session);
+        auditLogService.record("TRANSFER", "TABLE_SESSION", saved.getId(),
+                "Moved to table " + target.getTableNumber());
         return mapSession(saved);
     }
 

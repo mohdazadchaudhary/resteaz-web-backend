@@ -51,7 +51,8 @@ class DeliveryServiceTest {
         routingProvider = mock(RoutingProvider.class);
         deliveryService = new DeliveryService(
                 deliveryRepository, orderRepository, restaurantRepository, routingProvider,
-                new RestaurantPickupPointResolver(12.9716, 77.5946));
+                new RestaurantPickupPointResolver(12.9716, 77.5946),
+                mock(DeliveryEventService.class));
         when(deliveryRepository.save(any(Delivery.class))).thenAnswer(invocation -> {
             Delivery delivery = invocation.getArgument(0);
             if (delivery.getId() == null) {

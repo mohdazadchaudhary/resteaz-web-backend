@@ -4,6 +4,14 @@ import com.restaurant.backend.entity.RoadEdge;
 import com.restaurant.backend.entity.RoadNode;
 import com.restaurant.backend.repository.RoadEdgeRepository;
 import com.restaurant.backend.repository.RoadNodeRepository;
+import org.openstreetmap.osmosis.core.container.v0_6.EntityContainer;
+import org.openstreetmap.osmosis.core.domain.v0_6.Entity;
+import org.openstreetmap.osmosis.core.domain.v0_6.Node;
+import org.openstreetmap.osmosis.core.domain.v0_6.Tag;
+import org.openstreetmap.osmosis.core.domain.v0_6.Way;
+import org.openstreetmap.osmosis.core.domain.v0_6.WayNode;
+import org.openstreetmap.osmosis.core.task.v0_6.Sink;
+import org.openstreetmap.osmosis.pbf2.v0_6.PbfReader;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -142,6 +150,75 @@ public class OsmRoadNetworkImporter {
     }
 
     private ParsedOsm parse(Path file) {
+        String name = file.getFileName() == null
+                ? ""
+                : file.getFileName().toString().toLowerCase(Locale.ROOT);
+        return name.endsWith(".pbf") ? parsePbf(file) : parseXml(file);
+    }
+
+    /**
+     * Streaming OSM PBF read through Osmosis. Entities are mapped with the same
+     * rules as the XML path.
+     */
+    private ParsedOsm parsePbf(Path file) {
+        Map<Long, double[]> coordinates = new HashMap<>();
+        List<OsmWay> ways = new ArrayList<>();
+        int[] skippedWays = {0};
+        PbfReader reader = new PbfReader(file.toFile(), 1);
+        reader.setSink(new Sink() {
+            @Override
+            public void initialize(Map<String, Object> metaData) {
+                // no metadata needed
+            }
+
+            @Override
+            public void process(EntityContainer entityContainer) {
+                acceptEntity(entityContainer.getEntity(), coordinates, ways, skippedWays);
+            }
+
+            @Override
+            public void complete() {
+                // no-op
+            }
+
+            @Override
+            public void close() {
+                // no-op
+            }
+        });
+        try {
+            reader.run();
+        } catch (RuntimeException exception) {
+            throw new IllegalArgumentException(
+                    "Could not read OSM PBF file " + file + ": " + exception.getMessage(), exception);
+        }
+        return new ParsedOsm(coordinates, ways, skippedWays[0]);
+    }
+
+    /** Maps one OSM entity into the shared import model (used by XML and PBF). */
+    void acceptEntity(Entity entity, Map<Long, double[]> coordinates,
+                      List<OsmWay> ways, int[] skippedWays) {
+        if (entity instanceof Node node) {
+            coordinates.put(node.getId(), new double[]{node.getLatitude(), node.getLongitude()});
+        } else if (entity instanceof Way way) {
+            List<Long> refs = new ArrayList<>();
+            for (WayNode wayNode : way.getWayNodes()) {
+                refs.add(wayNode.getNodeId());
+            }
+            Map<String, String> tags = new HashMap<>();
+            for (Tag tag : way.getTags()) {
+                tags.put(tag.getKey(), tag.getValue());
+            }
+            OsmWay parsed = toOsmWay(way.getId(), refs, tags);
+            if (parsed == null) {
+                skippedWays[0]++;
+            } else {
+                ways.add(parsed);
+            }
+        }
+    }
+
+    private ParsedOsm parseXml(Path file) {
         Map<Long, double[]> coordinates = new HashMap<>();
         List<OsmWay> ways = new ArrayList<>();
         int skippedWays = 0;
@@ -286,7 +363,7 @@ public class OsmRoadNetworkImporter {
     public record ImportResult(int importedWays, int skippedWays, int importedNodes, int importedEdges) {
     }
 
-    private record OsmWay(String name, double speedKph, boolean oneWayForward,
+    record OsmWay(String name, double speedKph, boolean oneWayForward,
                           boolean oneWayReverse, List<Long> nodeRefs) {
     }
 

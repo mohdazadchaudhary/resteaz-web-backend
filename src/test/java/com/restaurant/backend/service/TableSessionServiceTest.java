@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -34,6 +35,7 @@ class TableSessionServiceTest {
 
     private TableSessionRepository sessionRepository;
     private OrderRepository orderRepository;
+    private RestaurantTableRepository tableRepository;
     private PaymentService paymentService;
     private TableSessionService tableSessionService;
     private RestaurantTable table;
@@ -42,15 +44,21 @@ class TableSessionServiceTest {
     void setUp() {
         sessionRepository = mock(TableSessionRepository.class);
         orderRepository = mock(OrderRepository.class);
+        tableRepository = mock(RestaurantTableRepository.class);
         paymentService = mock(PaymentService.class);
         tableSessionService = new TableSessionService(
-                sessionRepository, orderRepository, mock(RestaurantTableRepository.class),
+                sessionRepository, orderRepository, tableRepository,
                 paymentService, mock(AuditLogService.class));
         when(sessionRepository.save(any(TableSession.class))).thenAnswer(invocation -> {
             TableSession session = invocation.getArgument(0);
             if (session.getId() == null) session.setId(9L);
             return session;
         });
+        doAnswer(invocation -> {
+            Order order = invocation.getArgument(0);
+            order.setPaymentStatus(PaymentStatus.SUCCESS);
+            return null;
+        }).when(paymentService).recordSettlementPayment(any(), any(), any());
         Restaurant restaurant = new Restaurant();
         restaurant.setId(7L);
         restaurant.setName("Test Restaurant");
@@ -154,6 +162,79 @@ class TableSessionServiceTest {
         SessionResponse response = tableSessionService.cancel(9L);
 
         assertEquals("CANCELLED", response.status());
+    }
+
+    @Test
+    void partialSettlementKeepsTheSessionOpen() {
+        TableSession session = session(TableSessionStatus.BILL_REQUESTED);
+        Order first = order(101L, PaymentMethod.COUNTER, PaymentStatus.PENDING, "100.00");
+        Order second = order(102L, PaymentMethod.COUNTER, PaymentStatus.PENDING, "50.00");
+        when(sessionRepository.findWithTableById(9L)).thenReturn(Optional.of(session));
+        when(orderRepository.findByTableSessionIdWithItems(9L)).thenReturn(List.of(first, second));
+
+        SessionResponse response = tableSessionService.settleOrders(9L, List.of(101L),
+                new SettleRequest("COUNTER", "PART-1"));
+
+        assertEquals("BILL_REQUESTED", response.status());
+        assertEquals(0, new BigDecimal("150.00").compareTo(response.billTotal()));
+        assertEquals(0, new BigDecimal("100.00").compareTo(response.paidTotal()));
+        assertEquals(0, new BigDecimal("50.00").compareTo(response.balanceDue()));
+        verify(paymentService).recordSettlementPayment(first, PaymentMethod.COUNTER, "PART-1");
+        verify(paymentService, never()).recordSettlementPayment(second, PaymentMethod.COUNTER, "PART-1");
+    }
+
+    @Test
+    void settlingEveryOrderClosesTheSession() {
+        TableSession session = session(TableSessionStatus.BILL_REQUESTED);
+        Order first = order(101L, PaymentMethod.COUNTER, PaymentStatus.PENDING, "100.00");
+        Order second = order(102L, PaymentMethod.COUNTER, PaymentStatus.PENDING, "50.00");
+        when(sessionRepository.findWithTableById(9L)).thenReturn(Optional.of(session));
+        when(orderRepository.findByTableSessionIdWithItems(9L)).thenReturn(List.of(first, second));
+
+        SessionResponse response = tableSessionService.settleOrders(9L, List.of(101L, 102L),
+                new SettleRequest("UPI", "FULL-1"));
+
+        assertEquals("SETTLED", response.status());
+        assertNotNull(response.closedAt());
+        assertEquals(0, new BigDecimal("150.00").compareTo(response.settledAmount()));
+    }
+
+    @Test
+    void transferMovesTheSessionAndItsOrders() {
+        TableSession session = session(TableSessionStatus.OPEN);
+        RestaurantTable target = new RestaurantTable();
+        target.setId(13L);
+        target.setTableNumber("T2");
+        target.setRestaurant(table.getRestaurant());
+        target.setActive(true);
+        Order order = order(101L, PaymentMethod.COUNTER, PaymentStatus.PENDING, "100.00");
+        when(sessionRepository.findWithTableById(9L)).thenReturn(Optional.of(session));
+        when(tableRepository.findById(13L)).thenReturn(Optional.of(target));
+        when(sessionRepository.findFirstByTableIdAndStatusInOrderByOpenedAtDesc(any(), any()))
+                .thenReturn(Optional.empty());
+        when(orderRepository.findByTableSessionIdWithItems(9L)).thenReturn(List.of(order));
+
+        SessionResponse response = tableSessionService.transfer(9L, 13L);
+
+        assertEquals(13L, response.tableId());
+        assertEquals("T2", response.tableNumber());
+        assertEquals(target, session.getTable());
+        assertEquals(target, order.getTable());
+        verify(orderRepository).saveAll(List.of(order));
+    }
+
+    @Test
+    void transferRejectsATableWithAnActiveSession() {
+        TableSession session = session(TableSessionStatus.OPEN);
+        RestaurantTable target = new RestaurantTable();
+        target.setId(13L);
+        target.setActive(true);
+        when(sessionRepository.findWithTableById(9L)).thenReturn(Optional.of(session));
+        when(tableRepository.findById(13L)).thenReturn(Optional.of(target));
+        when(sessionRepository.findFirstByTableIdAndStatusInOrderByOpenedAtDesc(any(), any()))
+                .thenReturn(Optional.of(session(TableSessionStatus.OPEN)));
+
+        assertThrows(IllegalStateException.class, () -> tableSessionService.transfer(9L, 13L));
     }
 
     private TableSession session(TableSessionStatus status) {

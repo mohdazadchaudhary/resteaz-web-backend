@@ -40,6 +40,8 @@ the frontend reads `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_APP_URL` from
   payment) to free the table.
 - Realtime staff order events over WebSocket: the kitchen board refreshes
   instantly; polling remains a fallback.
+- OSM PBF import, PDF/Excel report exports, partial bill settlement and table
+  transfer, and push updates for customer delivery tracking.
 - Admin console `/admin`: Overview, Sales, Orders, Restaurants, Kitchen,
   Inventory, Suppliers/Purchases, Employees, Attendance, Payroll, Delivery,
   Customers, Payments, Reports (CSV), Settings, Audit. Existing Tables & QR and
@@ -77,21 +79,17 @@ on PATH is 24, so run the packaged jar with `$env:JAVA_HOME\bin\java.exe`.
 
 | Check | Command | Last result |
 |---|---|---|
-| Backend | `cd restaurant-backend; .\mvnw.cmd test` | 121 tests, 0 failures |
-| Frontend unit | `cd resteaz-web; npm test` | 13 tests pass |
+| Backend | `cd restaurant-backend; .\mvnw.cmd test` | 128 tests, 0 failures |
+| Frontend unit | `cd resteaz-web; npm test` | 14 tests pass |
 | Typecheck | `npx tsc --noEmit` | pass |
 | Build | `npm run build` | pass, 24 routes |
 | Lint | `npm run lint` | 0 errors, advisory warnings only |
 
 ## 5. Known gaps / next tasks (priority order)
 
-1. **OSM PBF import** (currently `.osm` XML only).
-2. **PDF/Excel reports** - CSV exports exist.
-3. Pagination/saved filters for large admin lists.
-4. Bill splitting and table transfer within a session.
-5. Demo videos in MP4 (ffmpeg not installed; MKV recordings exist).
-6. Customer accounts, password reset and MFA (staff auth is implemented).
-7. Customer delivery tracking push (staff KDS is realtime; tracking polls).
+1. Pagination/saved filters for large admin lists.
+2. Demo videos in MP4 (ffmpeg not installed; MKV recordings exist).
+3. Customer accounts, password reset and MFA (staff auth is implemented).
 
 ## 6. Tomorrow's test plan
 

@@ -162,6 +162,32 @@ end. No feature is claimed unless it works against the running application.
 - Frontend address field has a Find action, and map picks reverse-geocode only
   when the address is empty.
 
+### 1.14 OSM PBF import
+
+- Added Osmosis (`osmosis-pbf2` + `osmosis-core`) and a `.pbf` branch in
+  `OsmRoadNetworkImporter`; XML remains supported. Entity mapping (`acceptEntity`)
+  is shared by both parsers and unit tested.
+
+### 1.15 PDF and Excel reports
+
+- `ReportService` builds one `ReportTable` per dataset and renders it as CSV,
+  PDF (OpenPDF) or Excel (fastexcel).
+- `/api/admin/reports/{sales,inventory,payroll,attendance}.{csv,pdf,xlsx}`; the
+  Reports page exposes all three formats.
+
+### 1.16 Bill splitting and table transfer
+
+- `settle-orders` pays selected orders and closes the session only when all
+  active orders are paid; `transfer` moves a session and its orders to another
+  free table. Billing UI has order checkboxes, split settlement and a transfer
+  dialog.
+
+### 1.17 Customer delivery push
+
+- `/ws/deliveries?orderId=` WebSocket plus `DeliveryEventService`; the order
+  tracking page subscribes and refreshes on delivery events, with polling as a
+  fallback.
+
 ## 2. Features that existed and were repaired
 
 | Existing issue | Resolution |

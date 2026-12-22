@@ -15,11 +15,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
- * CSV report generation for the admin exports. All rows come from persisted
- * data; no sample rows are generated.
+ * Builds report tables once; CSV, PDF and Excel exporters all render the same
+ * data. Every row comes from persisted records.
  */
 @Service
 public class ReportService {
@@ -40,7 +42,7 @@ public class ReportService {
     }
 
     @Transactional(readOnly = true)
-    public String salesCsv(LocalDate from, LocalDate to) {
+    public ReportTable salesReport(LocalDate from, LocalDate to) {
         LocalDate end = to == null ? LocalDate.now() : to;
         LocalDate start = from == null ? end.minusDays(29) : from;
         if (start.isAfter(end)) {
@@ -48,10 +50,9 @@ public class ReportService {
         }
         List<Order> orders = orderRepository.findByCreatedAtBetweenWithItems(
                 start.atStartOfDay(), end.plusDays(1).atStartOfDay());
-        StringBuilder csv = new StringBuilder(
-                "orderId,createdAt,fulfilment,status,paymentMethod,paymentStatus,tableNumber,deliveryAddress,totalAmount\n");
+        List<List<Object>> rows = new ArrayList<>();
         for (Order order : orders) {
-            csv.append(row(
+            rows.add(values(
                     order.getId(),
                     order.getCreatedAt(),
                     order.getFulfilment() == null ? OrderFulfilment.DINE_IN : order.getFulfilment(),
@@ -62,15 +63,16 @@ public class ReportService {
                     order.getDeliveryAddress(),
                     order.getTotalAmount()));
         }
-        return csv.toString();
+        return new ReportTable("Sales report", "Sales", List.of(
+                "orderId", "createdAt", "fulfilment", "status", "paymentMethod",
+                "paymentStatus", "tableNumber", "deliveryAddress", "totalAmount"), rows);
     }
 
     @Transactional(readOnly = true)
-    public String inventoryCsv() {
-        StringBuilder csv = new StringBuilder(
-                "itemId,name,category,unit,stock,minimumStock,unitPrice,stockValue,expiryDate,lowStock\n");
+    public ReportTable inventoryReport() {
+        List<List<Object>> rows = new ArrayList<>();
         for (GroceryItem item : groceryItemRepository.findAll()) {
-            csv.append(row(
+            rows.add(values(
                     item.getId(),
                     item.getName(),
                     item.getCategory(),
@@ -82,17 +84,18 @@ public class ReportService {
                     item.getExpiryDate(),
                     item.isLowStock()));
         }
-        return csv.toString();
+        return new ReportTable("Inventory valuation", "Inventory", List.of(
+                "itemId", "name", "category", "unit", "stock", "minimumStock",
+                "unitPrice", "stockValue", "expiryDate", "lowStock"), rows);
     }
 
     @Transactional(readOnly = true)
-    public String payrollCsv(String month) {
+    public ReportTable payrollReport(String month) {
         MonthPeriod period = MonthPeriod.parse(month);
-        StringBuilder csv = new StringBuilder(
-                "payrollId,employeeCode,employeeName,month,basicSalary,allowances,overtimeAmount,deductions,advanceDeduction,netSalary,status,generatedAt,paidAt\n");
+        List<List<Object>> rows = new ArrayList<>();
         for (Payroll payroll : payrollRepository.findByPayrollMonthWithEmployee(period.label())) {
             Employee employee = payroll.getEmployee();
-            csv.append(row(
+            rows.add(values(
                     payroll.getId(),
                     employee.getEmployeeCode(),
                     employee.getName(),
@@ -107,21 +110,23 @@ public class ReportService {
                     payroll.getGeneratedAt(),
                     payroll.getPaidAt()));
         }
-        return csv.toString();
+        return new ReportTable("Payroll register " + period.label(), "Payroll", List.of(
+                "payrollId", "employeeCode", "employeeName", "month", "basicSalary",
+                "allowances", "overtimeAmount", "deductions", "advanceDeduction",
+                "netSalary", "status", "generatedAt", "paidAt"), rows);
     }
 
     @Transactional(readOnly = true)
-    public String attendanceCsv(Long employeeId, String month) {
+    public ReportTable attendanceReport(Long employeeId, String month) {
         MonthPeriod period = MonthPeriod.parse(month);
         List<Attendance> records = employeeId == null
                 ? attendanceRepository.findByAttendanceDateBetweenOrderByAttendanceDateDesc(
                         period.from(), period.to())
                 : attendanceRepository.findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDateAsc(
                         employeeId, period.from(), period.to());
-        StringBuilder csv = new StringBuilder(
-                "attendanceId,employeeCode,employeeName,date,status,checkIn,checkOut,workedHours,overtimeHours,notes\n");
+        List<List<Object>> rows = new ArrayList<>();
         for (Attendance attendance : records) {
-            csv.append(row(
+            rows.add(values(
                     attendance.getId(),
                     attendance.getEmployee().getEmployeeCode(),
                     attendance.getEmployee().getName(),
@@ -133,30 +138,68 @@ public class ReportService {
                     attendance.getOvertimeHours(),
                     attendance.getNotes()));
         }
-        return csv.toString();
+        return new ReportTable("Attendance register " + period.label(), "Attendance", List.of(
+                "attendanceId", "employeeCode", "employeeName", "date", "status",
+                "checkIn", "checkOut", "workedHours", "overtimeHours", "notes"), rows);
     }
 
-    private static String row(Object... values) {
-        StringBuilder line = new StringBuilder();
-        for (int index = 0; index < values.length; index++) {
-            if (index > 0) {
-                line.append(',');
+    public String salesCsv(LocalDate from, LocalDate to) {
+        return salesReport(from, to).toCsv();
+    }
+
+    public String inventoryCsv() {
+        return inventoryReport().toCsv();
+    }
+
+    public String payrollCsv(String month) {
+        return payrollReport(month).toCsv();
+    }
+
+    public String attendanceCsv(Long employeeId, String month) {
+        return attendanceReport(employeeId, month).toCsv();
+    }
+
+    private static List<Object> values(Object... values) {
+        return Arrays.asList(values);
+    }
+
+    /**
+     * Renderer-neutral tabular report. Headers and rows are reused by every
+     * export format.
+     */
+    public record ReportTable(String title, String sheetName, List<String> headers,
+                              List<List<Object>> rows) {
+
+        public String toCsv() {
+            StringBuilder csv = new StringBuilder(line(headers));
+            for (List<Object> row : rows) {
+                csv.append(line(row));
             }
-            line.append(escape(values[index]));
+            return csv.toString();
         }
-        return line.append('\n').toString();
-    }
 
-    private static String escape(Object value) {
-        if (value == null) {
-            return "";
+        private static String line(List<?> values) {
+            StringBuilder line = new StringBuilder();
+            for (int index = 0; index < values.size(); index++) {
+                if (index > 0) {
+                    line.append(',');
+                }
+                line.append(escape(values.get(index)));
+            }
+            return line.append('\n').toString();
         }
-        String text = value instanceof BigDecimal decimal
-                ? decimal.toPlainString()
-                : String.valueOf(value);
-        if (text.contains(",") || text.contains("\"") || text.contains("\n")) {
-            return '"' + text.replace("\"", "\"\"") + '"';
+
+        private static String escape(Object value) {
+            if (value == null) {
+                return "";
+            }
+            String text = value instanceof BigDecimal decimal
+                    ? decimal.toPlainString()
+                    : String.valueOf(value);
+            if (text.contains(",") || text.contains("\"") || text.contains("\n")) {
+                return '"' + text.replace("\"", "\"\"") + '"';
+            }
+            return text;
         }
-        return text;
     }
 }

@@ -101,7 +101,7 @@ Priorities: **P0** = required for a usable product, **P1** = expected for launch
 | TAB-04 | Table capacity and floor/zone | P2 | Capacity stored and shown | Not implemented |
 | TAB-05 | Table session and occupancy | P1 | A session groups orders; occupancy derives from open sessions | Shipped |
 | TAB-06 | Bill generation and settlement | P1 | Bill totals all session orders; session closes only when settled | Shipped |
-| TAB-07 | Table transfer and bill split | P2 | Staff can move a session or split a bill | Not implemented |
+| TAB-07 | Table transfer and bill split | P2 | Staff can move a session or split a bill | Shipped (session transfer + partial settlement) |
 
 ### 5.3 Kitchen Display System (KDS)
 
@@ -128,9 +128,9 @@ Priorities: **P0** = required for a usable product, **P1** = expected for launch
 | DEL-05 | Configurable fee rules | P0 | Base, included km, per-km, minimum, free threshold | Shipped |
 | DEL-06 | Delivery dispatch with courier and status lifecycle | P0 | PENDING→ASSIGNED→EN_ROUTE→PICKED_UP→DELIVERED/CANCELLED | Shipped |
 | DEL-07 | Route snapshot stored with the delivery | P0 | Later network changes do not alter history | Shipped |
-| DEL-08 | Customer delivery tracking page | P1 | Customer sees status, courier and ETA | Partial (admin board) |
+| DEL-08 | Customer delivery tracking page | P1 | Customer sees status, courier and ETA | Shipped (status, courier, ETA, push updates) |
 | DEL-09 | Interactive map with destination selection | P0 | Click sets coordinates; address is typed | Shipped |
-| DEL-10 | Import OSM PBF | P2 | PBF files accepted directly | Not implemented (XML only) |
+| DEL-10 | Import OSM PBF | P2 | PBF files accepted directly | Shipped (Osmosis) |
 | DEL-11 | Geocoding of addresses | P2 | Address search returns coordinates | Shipped (Nominatim, configurable) |
 
 ### 5.5 Admin console and analytics
@@ -187,7 +187,7 @@ Priorities: **P0** = required for a usable product, **P1** = expected for launch
 | REP-02 | Inventory valuation CSV | P1 | One row per item | Shipped |
 | REP-03 | Payroll CSV by month | P0 | One row per payslip | Shipped |
 | REP-04 | Attendance CSV | P1 | One row per attendance record | Shipped |
-| REP-05 | PDF/Excel report formats | P2 | Download as PDF/XLSX | Not implemented |
+| REP-05 | PDF/Excel report formats | P2 | Download as PDF/XLSX | Shipped |
 | AUD-01 | Audit trail of admin mutations | P0 | Action, entity, actor, details, time | Shipped |
 | AUD-02 | Audit log viewer with filters | P1 | Filter by entity type | Shipped |
 

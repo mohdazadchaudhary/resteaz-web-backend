@@ -2,6 +2,8 @@ package com.restaurant.backend.controller;
 
 import com.restaurant.backend.dto.TableSessionDtos.SessionResponse;
 import com.restaurant.backend.dto.TableSessionDtos.SettleRequest;
+import com.restaurant.backend.dto.TableSessionDtos.SplitSettleRequest;
+import com.restaurant.backend.dto.TableSessionDtos.TransferRequest;
 import com.restaurant.backend.service.TableSessionService;
 import org.springframework.web.bind.annotation.*;
 
@@ -45,6 +47,23 @@ public class AdminTableSessionController {
     @PostMapping("/{id}/settle")
     public SessionResponse settle(@PathVariable Long id, @RequestBody SettleRequest request) {
         return tableSessionService.settle(id, request);
+    }
+
+    @PostMapping("/{id}/settle-orders")
+    public SessionResponse settleOrders(@PathVariable Long id,
+                                        @RequestBody SplitSettleRequest request) {
+        return tableSessionService.settleOrders(
+                id,
+                request == null ? null : request.orderIds(),
+                new SettleRequest(
+                        request == null ? null : request.paymentMethod(),
+                        request == null ? null : request.reference()));
+    }
+
+    @PostMapping("/{id}/transfer")
+    public SessionResponse transfer(@PathVariable Long id,
+                                    @RequestBody TransferRequest request) {
+        return tableSessionService.transfer(id, request == null ? null : request.targetTableId());
     }
 
     @PostMapping("/{id}/cancel")

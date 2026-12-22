@@ -152,6 +152,16 @@ end. No feature is claimed unless it works against the running application.
 - Admin Offers page plus an offer-code field in the customer tray with live
   validation and a discount line.
 
+### 1.13 Address geocoding
+
+- Pluggable `GeocodingProvider` with a Nominatim implementation and
+  `GeocodingService`; endpoints `GET /api/geocoding/search` and
+  `GET /api/geocoding/reverse`.
+- Provider failures return `503`; the map-based picker stays the source of truth
+  and fallback.
+- Frontend address field has a Find action, and map picks reverse-geocode only
+  when the address is empty.
+
 ## 2. Features that existed and were repaired
 
 | Existing issue | Resolution |

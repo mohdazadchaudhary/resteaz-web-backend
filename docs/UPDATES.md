@@ -3,6 +3,34 @@
 Chronological log of changes to RestEaz. Timestamps are local to the development
 machine (Asia/Kolkata, UTC+05:30).
 
+## 2026-12-22 20:40 (+05:30) - Address geocoding for delivery
+
+### Backend
+
+- Added a pluggable `GeocodingProvider` with a Nominatim (OpenStreetMap)
+  implementation and `GeocodingService`.
+- Endpoints: `GET /api/geocoding/search?query=&limit=` and
+  `GET /api/geocoding/reverse?latitude=&longitude=`.
+- Provider failures return `503` so clients fall back to map selection;
+  geocoding can be disabled with `GEOCODING_ENABLED=false`.
+- Configuration: `GEOCODING_PROVIDER`, `GEOCODING_BASE_URL`,
+  `GEOCODING_USER_AGENT`.
+
+### Frontend
+
+- The delivery address field has a **Find** button that places the first match on
+  the map. Clicking the map reverse-geocodes and fills the address only when it
+  is empty. The map picker remains the source of truth and the fallback.
+- `GEOCODING.md` now documents the implemented integration, provider policy and
+  production guidance; the Settings page shows the geocoding configuration.
+
+### Verification
+
+- Backend **121 tests** (6 new geocoding tests), frontend 13 tests; typecheck,
+  build and lint pass.
+- The Nominatim HTTP call is an external integration and is not unit tested; the
+  service contract is covered with a mocked provider.
+
 ## 2026-12-22 20:28 (+05:30) - Offers and discounts
 
 ### Backend

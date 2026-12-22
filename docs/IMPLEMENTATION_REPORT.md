@@ -128,6 +128,17 @@ end. No feature is claimed unless it works against the running application.
   fallback.
 - Verified live: a new order appeared in 269 ms while the poll interval is 20 s.
 
+### 1.11 Per-item kitchen preparation and priority
+
+- `OrderItem.status` (`PENDING`, `PREPARING`, `READY`) and `Order.priority`
+  (`NORMAL`, `HIGH`, `URGENT`), with Flyway `V7` backfilling existing rows.
+- Staff APIs for item status and order priority; item transitions are
+  forward-only.
+- A `PREPARING` order becomes `READY` automatically when all of its items are
+  ready, and marking an order ready marks its items ready.
+- Kitchen board shows per-item actions, a priority flag and priority/age
+  sorting (`lib/kitchen.ts`, unit tested).
+
 ## 2. Features that existed and were repaired
 
 | Existing issue | Resolution |

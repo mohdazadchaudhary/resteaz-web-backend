@@ -11,6 +11,7 @@ public class OrderResponse {
     private String tableNumber;
     private Long tableSessionId;
     private String fulfilment;
+    private String priority;
     private String status;
     private String paymentStatus;
     private String paymentMethod;
@@ -75,6 +76,14 @@ public class OrderResponse {
 
     public void setFulfilment(String fulfilment) {
         this.fulfilment = fulfilment;
+    }
+
+    public String getPriority() {
+        return priority;
+    }
+
+    public void setPriority(String priority) {
+        this.priority = priority;
     }
 
     public String getStatus() {

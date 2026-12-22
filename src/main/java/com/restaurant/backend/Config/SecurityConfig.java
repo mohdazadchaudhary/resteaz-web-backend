@@ -56,7 +56,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "MANAGER")
 
                         // Staff mutations outside /api/admin.
-                        .requestMatchers(HttpMethod.PATCH, "/api/orders/*/status")
+                        .requestMatchers(HttpMethod.PATCH,
+                                "/api/orders/*/status",
+                                "/api/orders/*/priority",
+                                "/api/orders/*/items/*/status")
                         .hasAnyRole("ADMIN", "MANAGER", "KITCHEN")
                         .requestMatchers(HttpMethod.POST, "/api/orders/*/cancel")
                         .hasAnyRole("ADMIN", "MANAGER", "KITCHEN")

@@ -395,6 +395,54 @@ class OrderServiceTest {
         verify(orderRepository, never()).save(any(Order.class));
     }
 
+    @Test
+    void marksItemsIndividuallyAndAutoReadiesTheOrderWhenAllAreReady() {
+        Order order = savedOrder();
+        order.setStatus(OrderStatus.PREPARING);
+        OrderItem first = order.getItems().get(0);
+        first.setId(201L);
+        OrderItem second = new OrderItem();
+        second.setId(202L);
+        second.setMenuItem(menuItem);
+        second.setQuantity(1);
+        second.setUnitPrice(new BigDecimal("12.50"));
+        second.setSubtotal(new BigDecimal("12.50"));
+        second.setOrder(order);
+        order.setItems(List.of(first, second));
+        when(orderRepository.findByIdWithItems(99L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        OrderResponse afterStart = orderService.updateItemStatus(99L, 201L, "PREPARING");
+        assertEquals("PREPARING", afterStart.getStatus());
+        assertEquals("PREPARING", afterStart.getItems().get(0).getStatus());
+
+        orderService.updateItemStatus(99L, 201L, "READY");
+        OrderResponse afterAllReady = orderService.updateItemStatus(99L, 202L, "READY");
+        assertEquals("READY", afterAllReady.getStatus());
+    }
+
+    @Test
+    void rejectsBackwardItemTransition() {
+        Order order = savedOrder();
+        order.getItems().get(0).setId(201L);
+        order.getItems().get(0).setStatus(com.restaurant.backend.entity.OrderItemStatus.READY);
+        when(orderRepository.findByIdWithItems(99L)).thenReturn(Optional.of(order));
+
+        assertThrows(IllegalStateException.class,
+                () -> orderService.updateItemStatus(99L, 201L, "PREPARING"));
+    }
+
+    @Test
+    void updatesOrderPriority() {
+        Order order = savedOrder();
+        when(orderRepository.findByIdWithItems(99L)).thenReturn(Optional.of(order));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        OrderResponse response = orderService.updatePriority(99L, "urgent");
+
+        assertEquals("URGENT", response.getPriority());
+    }
+
     private DeliveryPricingService.PricingQuote quote(String finalFee) {
         return new DeliveryPricingService.PricingQuote(
                 7L, 5_000, 5.0, 600, 10.0,

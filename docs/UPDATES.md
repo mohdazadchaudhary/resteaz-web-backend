@@ -3,6 +3,34 @@
 Chronological log of changes to RestEaz. Timestamps are local to the development
 machine (Asia/Kolkata, UTC+05:30).
 
+## 2026-12-22 20:02 (+05:30) - Per-item kitchen preparation and order priority
+
+### Backend
+
+- Added `OrderItemStatus` (`PENDING`, `PREPARING`, `READY`) on every order line
+  and `OrderPriority` (`NORMAL`, `HIGH`, `URGENT`) on orders. Flyway
+  `V7__item_preparation_and_priority.sql` backfills existing rows from their
+  order status.
+- New staff APIs: `PATCH /api/orders/{orderId}/items/{itemId}/status` and
+  `PATCH /api/orders/{id}/priority` (ADMIN/MANAGER/KITCHEN).
+- Rules: item transitions are forward-only; when every item of a `PREPARING`
+  order is `READY` the order becomes `READY`; marking the order `READY` marks
+  all items ready.
+- Order responses now include item IDs/statuses and the order priority.
+
+### Frontend
+
+- Kitchen board shows per-item status with **Start** / **Mark ready** actions,
+  a priority flag cycling `NORMAL → HIGH → URGENT`, and sorts tickets by
+  priority then age (`lib/kitchen.ts`, unit tested).
+
+### Verification
+
+- Backend **106 tests**, frontend **13 tests**; typecheck, build and lint pass.
+- Browser end-to-end: order #65's item moved `PENDING → PREPARING → READY`, the
+  order auto-moved to the Ready column, and priority changed `NORMAL → HIGH` in
+  both the board and the API.
+
 ## 2026-12-21 10:41 (+05:30) - Realtime order events over WebSockets
 
 ### Backend

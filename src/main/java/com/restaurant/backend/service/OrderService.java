@@ -14,6 +14,8 @@ import com.restaurant.backend.entity.Order;
 import com.restaurant.backend.entity.OrderFulfilment;
 import com.restaurant.backend.entity.OrderItem;
 import com.restaurant.backend.entity.OrderItemAddOn;
+import com.restaurant.backend.entity.OrderItemStatus;
+import com.restaurant.backend.entity.OrderPriority;
 import com.restaurant.backend.entity.OrderStatus;
 import com.restaurant.backend.entity.Payment;
 import com.restaurant.backend.entity.PaymentMethod;
@@ -36,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -433,6 +436,64 @@ public class OrderService {
                     "Order status cannot transition from " + order.getStatus() + " to " + nextStatus);
         }
         order.setStatus(nextStatus);
+        if (nextStatus == OrderStatus.READY) {
+            order.getItems().forEach(item -> item.setStatus(OrderItemStatus.READY));
+        }
+        Order saved = orderRepository.save(order);
+        orderEventService.orderUpdated(saved);
+        return mapToResponse(saved);
+    }
+
+    @Transactional
+    public OrderResponse updateItemStatus(Long orderId, Long itemId, String requestedStatus) {
+        if (requestedStatus == null || requestedStatus.isBlank()) {
+            throw new IllegalArgumentException("Item status is required");
+        }
+        Order order = orderRepository.findByIdWithItems(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found with id: " + orderId));
+        if (order.getStatus() == OrderStatus.CANCELLED || order.getStatus() == OrderStatus.COMPLETED) {
+            throw new IllegalStateException(
+                    "Order " + orderId + " is " + order.getStatus() + " and cannot be changed");
+        }
+        OrderItem item = order.getItems().stream()
+                .filter(entry -> entry.getId() != null && entry.getId().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Order item not found: " + itemId));
+        OrderItemStatus next;
+        try {
+            next = OrderItemStatus.valueOf(requestedStatus.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Unsupported item status: " + requestedStatus);
+        }
+        OrderItemStatus current = item.getStatus() == null ? OrderItemStatus.PENDING : item.getStatus();
+        if (!current.canTransitionTo(next)) {
+            throw new IllegalStateException(
+                    "Item status cannot transition from " + current + " to " + next);
+        }
+        item.setStatus(next);
+        boolean allReady = order.getItems().stream().allMatch(entry ->
+                (entry.getStatus() == null ? OrderItemStatus.PENDING : entry.getStatus())
+                        == OrderItemStatus.READY);
+        if (order.getStatus() == OrderStatus.PREPARING && allReady) {
+            order.setStatus(OrderStatus.READY);
+        }
+        Order saved = orderRepository.save(order);
+        orderEventService.orderUpdated(saved);
+        return mapToResponse(saved);
+    }
+
+    @Transactional
+    public OrderResponse updatePriority(Long id, String requestedPriority) {
+        if (requestedPriority == null || requestedPriority.isBlank()) {
+            throw new IllegalArgumentException("Priority is required");
+        }
+        Order order = orderRepository.findByIdWithItems(id)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found with id: " + id));
+        try {
+            order.setPriority(OrderPriority.valueOf(requestedPriority.trim().toUpperCase(Locale.ROOT)));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Unsupported priority: " + requestedPriority);
+        }
         Order saved = orderRepository.save(order);
         orderEventService.orderUpdated(saved);
         return mapToResponse(saved);
@@ -471,6 +532,9 @@ public class OrderService {
         response.setTableSessionId(
                 order.getTableSession() == null ? null : order.getTableSession().getId());
         response.setFulfilment(effectiveFulfilment(order).name());
+        response.setPriority(order.getPriority() == null
+                ? OrderPriority.NORMAL.name()
+                : order.getPriority().name());
         response.setStatus(order.getStatus().name());
         response.setPaymentStatus(order.getPaymentStatus().name());
         response.setPaymentMethod(order.getPaymentMethod().name());
@@ -513,11 +577,15 @@ public class OrderService {
 
     private OrderItemResponse mapOrderItemToResponse(OrderItem orderItem) {
         OrderItemResponse response = new OrderItemResponse();
+        response.setId(orderItem.getId());
         response.setMenuItemId(orderItem.getMenuItem().getId());
         response.setName(orderItem.getMenuItem().getName());
         response.setQuantity(orderItem.getQuantity());
         response.setUnitPrice(orderItem.getUnitPrice());
         response.setSubtotal(orderItem.getSubtotal());
+        response.setStatus(orderItem.getStatus() == null
+                ? OrderItemStatus.PENDING.name()
+                : orderItem.getStatus().name());
         response.setAddOns(orderItem.getAddOns().stream().map(addOn -> {
             OrderItemAddOnResponse addOnResponse = new OrderItemAddOnResponse();
             addOnResponse.setAddOnId(addOn.getAddOnId());

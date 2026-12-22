@@ -31,6 +31,10 @@ public class Order {
     private OrderStatus status = OrderStatus.PENDING;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private OrderPriority priority = OrderPriority.NORMAL;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private PaymentStatus paymentStatus = PaymentStatus.PENDING;
 
@@ -118,6 +122,14 @@ public class Order {
 
     public void setStatus(OrderStatus status) {
         this.status = status;
+    }
+
+    public OrderPriority getPriority() {
+        return priority;
+    }
+
+    public void setPriority(OrderPriority priority) {
+        this.priority = priority;
     }
 
     public PaymentStatus getPaymentStatus() {

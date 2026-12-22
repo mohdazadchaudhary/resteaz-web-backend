@@ -53,6 +53,19 @@ Allowed order status changes are `PENDING → CONFIRMED → PREPARING → READY 
 * `PATCH /api/orders/{id}/status` accepts `{"status":"CONFIRMED"}` and enforces forward lifecycle transitions.
 * `POST /api/orders/{id}/cancel` cancels an order when cancellation is still allowed.
 
+### Kitchen item preparation and priority
+
+* `PATCH /api/orders/{orderId}/items/{itemId}/status` accepts
+  `{"status":"PREPARING"}` or `{"status":"READY"}`. Transitions are forward-only
+  (`PENDING → PREPARING/READY`, `PREPARING → READY`). When every item of a
+  `PREPARING` order is ready, the order becomes `READY`; marking an order
+  `READY` marks all of its items ready.
+* `PATCH /api/orders/{id}/priority` accepts
+  `{"priority":"NORMAL" | "HIGH" | "URGENT"}`. The kitchen board sorts by
+  priority, then by age.
+
+Both endpoints require a staff role (`ADMIN`, `MANAGER` or `KITCHEN`).
+
 Order responses include creation/update timestamps, payment status, optional customer name/phone, table details, item quantity and server-priced unit/subtotal snapshots, and the order total. The customer tracking page polls the order API, while the manager KDS at `/admin/orders` refreshes the restaurant queue automatically.
 
 ## Delivery maps, shortest-path routing and ETA

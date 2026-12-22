@@ -2,6 +2,8 @@ package com.restaurant.backend.controller;
 
 import com.restaurant.backend.dto.OrderRequest;
 import com.restaurant.backend.dto.OrderResponse;
+import com.restaurant.backend.dto.OrderItemStatusRequest;
+import com.restaurant.backend.dto.OrderPriorityRequest;
 import com.restaurant.backend.dto.OrderStatusRequest;
 import com.restaurant.backend.dto.PaymentRequest;
 import com.restaurant.backend.service.OrderService;
@@ -79,6 +81,33 @@ public class OrderController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        }
+    }
+
+    @PatchMapping("/{orderId}/items/{itemId}/status")
+    public ResponseEntity<?> updateItemStatus(
+            @PathVariable Long orderId,
+            @PathVariable Long itemId,
+            @RequestBody(required = false) OrderItemStatusRequest request) {
+        try {
+            return ResponseEntity.ok(orderService.updateItemStatus(
+                    orderId, itemId, request == null ? null : request.status()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        }
+    }
+
+    @PatchMapping("/{id}/priority")
+    public ResponseEntity<?> updatePriority(
+            @PathVariable Long id,
+            @RequestBody(required = false) OrderPriorityRequest request) {
+        try {
+            return ResponseEntity.ok(orderService.updatePriority(
+                    id, request == null ? null : request.priority()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
         }
     }
 

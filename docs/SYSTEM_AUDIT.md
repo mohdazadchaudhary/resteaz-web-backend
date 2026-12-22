@@ -31,7 +31,7 @@ routing and order-fulfilment work below.
 | Cart | Partial | in-memory only, no persistence, no special instructions |
 | Checkout | Working | dine-in, delivery and pickup orders; counter + mock UPI payment |
 | Payment | Partial | provider abstraction + mock; no webhook/refund/settlement |
-| KDS | Partial | real orders, status buttons, 8 s polling; no per-item status, priority, timers or push |
+| KDS | Working | real orders, per-item preparation, priority, timers, WebSocket push + polling fallback |
 | Order tracking | Working | customer status page, polling |
 | Delivery + maps | Working (frontend) | MapLibre map, OSM tiles, backend route geometry, pricing, active deliveries |
 | OSM routing | Working | XML import, bbox network API, Dijkstra |

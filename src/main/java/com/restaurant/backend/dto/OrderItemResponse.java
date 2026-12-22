@@ -4,14 +4,24 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public class OrderItemResponse {
+    private Long id;
     private Long menuItemId;
     private String name;
     private int quantity;
     private BigDecimal unitPrice;
     private BigDecimal subtotal;
+    private String status;
     private List<OrderItemAddOnResponse> addOns;
 
     public OrderItemResponse() {
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public Long getMenuItemId() {
@@ -52,6 +62,14 @@ public class OrderItemResponse {
 
     public void setSubtotal(BigDecimal subtotal) {
         this.subtotal = subtotal;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 
     public List<OrderItemAddOnResponse> getAddOns() {

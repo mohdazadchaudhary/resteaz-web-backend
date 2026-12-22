@@ -3,6 +3,49 @@
 Chronological log of changes to RestEaz. Timestamps are local to the development
 machine (Asia/Kolkata, UTC+05:30).
 
+## 2026-12-22 21:32 (+05:30) - PBF import, PDF/Excel reports, bill splitting/transfer, delivery push
+
+### OSM PBF import
+
+- Added `osmosis-pbf2` / `osmosis-core` and a PBF branch to
+  `OsmRoadNetworkImporter`: `.pbf` files stream through Osmosis into the same
+  import model as XML (which remains supported).
+- Entity mapping is unit tested (`OsmRoadNetworkImporterPbfTest`); the Osmosis
+  reader loop has no committed PBF fixture.
+
+### PDF/Excel reports
+
+- `ReportService` now builds one report table per dataset; CSV, PDF (OpenPDF)
+  and Excel (`.xlsx`, fastexcel) render the same rows.
+- New endpoints under `/api/admin/reports`: `sales`, `inventory`, `payroll` and
+  `attendance` in `.pdf` and `.xlsx` (CSV unchanged). The admin Reports page
+  offers CSV/PDF/Excel for each report.
+
+### Bill splitting and table transfer
+
+- `POST /api/admin/table-sessions/{id}/settle-orders` settles selected orders;
+  the session closes only when every active order is paid.
+- `POST /api/admin/table-sessions/{id}/transfer` moves a session and all its
+  orders to another free, active table.
+- The Billing page has per-order checkboxes, "Settle selected" and a transfer
+  dialog.
+
+### Customer delivery push
+
+- New order-filtered `/ws/deliveries?orderId=` WebSocket plus
+  `DeliveryEventService`; delivery creation, status changes and route
+  recalculation push to the customer tracking page.
+- The tracking page refreshes immediately on events; REST polling stays as a
+  fallback.
+
+### Verification
+
+- Backend **128 tests**, frontend **14 tests**; typecheck, production build and
+  lint pass.
+- Live checks: `sales.pdf` returns `%PDF` and `inventory.xlsx` returns `PK` with
+  the correct HTTP content types; delivery #10 changed to `EN_ROUTE` and the
+  open tracking page updated in **248 ms** (polling interval 5 s).
+
 ## 2026-12-22 20:45 (+05:30) - Table reactivation and delivery tracking
 
 - Admin Tables can now reactivate an inactive table (previously deactivation was

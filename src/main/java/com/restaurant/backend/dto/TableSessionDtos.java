@@ -29,6 +29,12 @@ public final class TableSessionDtos {
     public record SettleRequest(String paymentMethod, String reference) {
     }
 
+    public record SplitSettleRequest(List<Long> orderIds, String paymentMethod, String reference) {
+    }
+
+    public record TransferRequest(Long targetTableId) {
+    }
+
     public record PublicSessionResponse(Long sessionId, Long tableId, String tableNumber,
                                         String status, BigDecimal billTotal, long orderCount) {
     }

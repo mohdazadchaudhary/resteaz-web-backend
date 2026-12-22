@@ -101,8 +101,8 @@ and haversine distances. Load a real map by pointing `OSM_IMPORT_FILE` at an
 OpenStreetMap **`.osm` XML** extract:
 
 1. Get an extract (for example a Mumbai or Maharashtra extract from Geofabrik or
-   the OSM website export). If you have a `.osm.pbf`, convert it first:
-   `osmium cat mumbai.osm.pbf -o mumbai.osm`.
+   the OSM website export). Both `.osm` XML and `.osm.pbf` are accepted directly;
+   PBF files are streamed through Osmosis with the same import rules.
 2. Configure the backend (PowerShell example):
 
 ```powershell
@@ -319,6 +319,10 @@ Payroll is idempotent per employee/month. Allowances (`PAYROLL_ALLOWANCE_PERCENT
 | GET | `/api/admin/reports/attendance.csv?employeeId=&month=` | Attendance CSV |
 | GET | `/api/admin/audit-logs?entityType=&limit=` | Administrative audit trail |
 
+Every report is also available as PDF and Excel: append `.pdf` or `.xlsx` to the
+sales, inventory, payroll or attendance report paths (same query parameters). PDF
+is generated with OpenPDF and Excel with fastexcel from the same report table.
+
 Reports return `text/csv` with a `Content-Disposition` attachment header.
 
 ### Table sessions and billing
@@ -335,11 +339,15 @@ multiple customers at one table share one bill.
 | GET | `/api/admin/table-sessions/table/{tableId}/current` | Current session for a table |
 | POST | `/api/admin/table-sessions/{id}/request-bill` | Mark the bill requested |
 | POST | `/api/admin/table-sessions/{id}/settle` | Settle the bill (`paymentMethod`, optional `reference`) |
+| POST | `/api/admin/table-sessions/{id}/settle-orders` | Split the bill: settle selected `orderIds` |
+| POST | `/api/admin/table-sessions/{id}/transfer` | Move the session and its orders to another free table (`targetTableId`) |
 | POST | `/api/admin/table-sessions/{id}/cancel` | Close an empty session |
 
 Settlement records a `TABLE_SETTLEMENT` payment for each unpaid order, marks
-the session `SETTLED` and frees the table. It is rejected while a UPI payment is
-pending, and a session with active orders cannot be cancelled.
+the session `SETTLED` and frees the table. Partial settlement (`settle-orders`)
+closes the session only when every active order is paid. It is rejected while a
+UPI payment is pending, and a session with active orders cannot be cancelled.
+Transferring moves the session and its orders to another free, active table.
 
 ### Offers and discounts
 
@@ -389,6 +397,12 @@ The handshake is rejected without a valid token. Messages are JSON:
 `type` is `ORDER_CREATED` or `ORDER_UPDATED`. Clients refetch order data on
 receipt; the payload intentionally contains no customer text. Polling the REST
 API remains a valid fallback.
+
+Customer tracking uses a separate public socket:
+`ws://localhost:8080/ws/deliveries?orderId=<orderId>`. It receives
+`DELIVERY_UPDATED` messages (`deliveryId`, `orderId`, `status`, `occurredAt`) for
+that order only. Like the public order-tracking REST endpoint, it is keyed by
+order id and has no customer login.
 
 ### Security limitation
 

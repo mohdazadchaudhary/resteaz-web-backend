@@ -33,7 +33,7 @@ routing and order-fulfilment work below.
 | Payment | Partial | provider abstraction + mock; no webhook/refund/settlement |
 | KDS | Working | real orders, per-item preparation, priority, timers, WebSocket push + polling fallback |
 | Order tracking | Working | customer status page, polling |
-| Delivery + maps | Working (frontend) | MapLibre map, OSM tiles, backend route geometry, pricing, active deliveries |
+| Delivery + maps | Working | MapLibre map, OSM tiles, backend route geometry, pricing, XML/PBF import, admin delivery board |
 | OSM routing | Working | XML import, bbox network API, Dijkstra |
 | Admin dashboard | Missing | no shell, no analytics, no separate admin experience |
 | Auth / RBAC | Working (staff) | Bearer-token login with ADMIN/MANAGER/KITCHEN roles; customer accounts, password reset and MFA still missing |
@@ -44,8 +44,8 @@ routing and order-fulfilment work below.
 | Customers | Missing | only implicit through orders |
 | Offers / discounts | Working | Offer codes with caps, limits, validity and fulfilment targeting; applied at checkout |
 | Audit logs | Missing | none |
-| Table sessions / billing | Working | Sessions group dine-in orders; bill request, settlement and table release implemented |
-| Realtime push | Working (staff) | WebSocket `/ws/orders` pushes order events to the KDS; customer tracking and delivery views still poll |
+| Table sessions / billing | Working | Sessions group dine-in orders; bill request, full/partial settlement, table transfer and release implemented |
+| Realtime push | Working | `/ws/orders` pushes staff order events and `/ws/deliveries` pushes customer delivery updates; polling remains a fallback |
 
 ## 3. Bugs, inconsistencies and broken integrations
 
@@ -130,7 +130,7 @@ Status updated 2026-12-07 after the overhaul.
       categories in the sales data).
 - [x] Sales & revenue page with charts and date filters.
 - [x] Orders, customers, payments admin views.
-- [x] Reports and CSV exports.
+- [x] Reports (CSV, PDF, Excel).
 
 ### P2 – Inventory, suppliers and purchases
 - [x] Grocery items, stock transactions, low-stock and expiry alerts.
@@ -153,7 +153,7 @@ Status updated 2026-12-07 after the overhaul.
       Customer accounts, password reset and MFA remain open.
 - [x] Table sessions, occupancy and bill settlement (settlement records payments
       and frees the table; split bills and transfers remain open).
-- [x] WebSocket order updates (staff KDS; extend to customer tracking next).
+- [x] WebSocket order updates (staff KDS and customer delivery tracking).
 - [x] Audit logging on sensitive admin mutations.
 
 ### P6 – QA and demonstration

@@ -8,8 +8,8 @@ Node 24.15.0, Next.js 16.3.5, MapLibre GL JS 6.21.0.
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend | `cd restaurant-backend; .\mvnw.cmd test` | **121 tests, 0 failures, 0 errors** |
-| Frontend unit | `cd resteaz-web; npm test` | **13 tests passed** (3 files) |
+| Backend | `cd restaurant-backend; .\mvnw.cmd test` | **128 tests, 0 failures, 0 errors** |
+| Frontend unit | `cd resteaz-web; npm test` | **14 tests passed** (3 files) |
 | Frontend typecheck | `npx tsc --noEmit` | **Pass** |
 | Frontend production build | `npm run build` | **Pass**, 25 routes |
 | Frontend lint | `npm run lint` | **0 errors**, 28 advisory warnings (`react-hooks/set-state-in-effect` kept as a documented warning) |
@@ -45,6 +45,8 @@ with a real browser and the real PostgreSQL database.
 | Table billing | Dine-in order #62 opened session #1 (₹500); customer requested the bill; admin settled with COUNTER `E2E-RECEIPT-001` | Pass - session `SETTLED`, order paid via `TABLE_SETTLEMENT`, table freed |
 | Realtime KDS | Kitchen board open, new order created through the API | Pass - order #65 appeared in 269 ms; the polling fallback interval is 20 s |
 | Per-item KDS | Order #65 item advanced PENDING → PREPARING → READY; priority cycled NORMAL → HIGH | Pass - the order auto-moved to READY and the priority persisted in the board and API |
+| PDF/Excel exports | Authenticated `GET /api/admin/reports/sales.pdf` and `inventory.xlsx` | Pass - HTTP 200, `application/pdf` with `%PDF`, XLSX content type with `PK` magic |
+| Delivery tracking push | Order #41 tracking page open; delivery #10 changed to EN_ROUTE through the API | Pass - the page showed EN ROUTE after 248 ms (REST poll is 5 s) |
 | Customer delivery map | MapLibre OSM tiles, pickup/destination markers, route geometry, fee breakdown | Pass |
 | Customer pickup tab | Restaurant selector renders | Pass |
 | Console errors | Checked during the flows above | None in the delivery/admin flows (the MapLibre worker was fixed by serving it from `public/maplibre`) |
@@ -63,6 +65,10 @@ attendance record and one payroll record. They are clearly test/demo records.
 - The offers UI (admin Offers page and checkout code field) was not exercised in
   a browser E2E run; the offer rules are covered by backend unit and context
   tests.
+- PBF entity mapping is unit tested, but no real `.osm.pbf` fixture is committed,
+  so the Osmosis reader loop itself is not covered by an automated test.
+- Bill splitting and transfer are covered by service tests; the billing dialogs
+  were verified by typecheck/build, not a browser E2E run.
 
 ## 4. Demo recordings
 

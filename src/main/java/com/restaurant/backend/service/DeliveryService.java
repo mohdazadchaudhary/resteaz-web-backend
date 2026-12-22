@@ -43,18 +43,21 @@ public class DeliveryService {
     private final RestaurantRepository restaurantRepository;
     private final RoutingProvider routingProvider;
     private final RestaurantPickupPointResolver pickupPointResolver;
+    private final DeliveryEventService deliveryEventService;
 
     public DeliveryService(
             DeliveryRepository deliveryRepository,
             OrderRepository orderRepository,
             RestaurantRepository restaurantRepository,
             RoutingProvider routingProvider,
-            RestaurantPickupPointResolver pickupPointResolver) {
+            RestaurantPickupPointResolver pickupPointResolver,
+            DeliveryEventService deliveryEventService) {
         this.deliveryRepository = deliveryRepository;
         this.orderRepository = orderRepository;
         this.restaurantRepository = restaurantRepository;
         this.routingProvider = routingProvider;
         this.pickupPointResolver = pickupPointResolver;
+        this.deliveryEventService = deliveryEventService;
     }
 
     @Transactional
@@ -117,7 +120,9 @@ public class DeliveryService {
         delivery.setStatus(courierName == null ? DeliveryStatus.PENDING : DeliveryStatus.ASSIGNED);
         applyRoute(delivery, route);
 
-        return mapToResponse(deliveryRepository.save(delivery));
+        Delivery saved = deliveryRepository.save(delivery);
+        deliveryEventService.deliveryUpdated(saved);
+        return mapToResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -184,7 +189,9 @@ public class DeliveryService {
         if (next == DeliveryStatus.DELIVERED) {
             delivery.setDeliveredAt(LocalDateTime.now());
         }
-        return mapToResponse(deliveryRepository.save(delivery));
+        Delivery saved = deliveryRepository.save(delivery);
+        deliveryEventService.deliveryUpdated(saved);
+        return mapToResponse(saved);
     }
 
     @Transactional
@@ -199,7 +206,9 @@ public class DeliveryService {
                 new RoutePoint(delivery.getDestinationLatitude(), delivery.getDestinationLongitude()),
                 delivery.getRoutePreference());
         applyRoute(delivery, route);
-        return mapToResponse(deliveryRepository.save(delivery));
+        Delivery saved = deliveryRepository.save(delivery);
+        deliveryEventService.deliveryUpdated(saved);
+        return mapToResponse(saved);
     }
 
     private Delivery findDelivery(Long id) {
